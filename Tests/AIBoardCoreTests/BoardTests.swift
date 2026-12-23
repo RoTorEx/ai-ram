@@ -215,6 +215,93 @@ final class BoardTests: XCTestCase {
         XCTAssertEqual(try store.boardContents().tasks.filter(BoardFilter(waiting: true).matches), [])
     }
 
+    // MARK: - Search
+
+    func testSearchReadsTitleKeyDescriptionAndAdditions() throws {
+        let one = try store.createBoardProject(name: "orchard").id, two = try store.createBoardProject(name: "ferry").id
+        let a = try store.addBoardTask(title: "Send the queue", description: "Entries must reach the server on their own once the phone is online.", projectID: one, actor: .person).task.key
+        let b = try store.addBoardTask(title: "Забрать ёлку", description: "Крупный ШРИФТ", projectID: two, actor: .person).task.key
+        let c = try task("Finished queue", .done, project: two)
+        try store.addAddition(to: a, text: "On mobile data at most once a minute", actor: .person)
+        let tasks = try store.boardContents().tasks
+        func keys(_ filter: BoardFilter) -> Set<String> { Set(tasks.filter(filter.matches).map(\.key)) }
+        XCTAssertEqual(keys(BoardFilter(search: "QUEUE")), [a, c])
+        XCTAssertEqual(keys(BoardFilter(search: " queue  server ")), [a], "every word, wherever it is")
+        XCTAssertEqual(keys(BoardFilter(search: a.lowercased())), [a])
+        XCTAssertEqual(keys(BoardFilter(search: "\(a).1")), [a])
+        XCTAssertEqual(keys(BoardFilter(search: "minute")), [a])
+        XCTAssertEqual(keys(BoardFilter(search: "елку шрифт")), [b])
+        XCTAssertEqual(keys(BoardFilter(search: "nowhere")), [])
+        XCTAssertEqual(keys(BoardFilter(search: "   ")), [a, b, c])
+        XCTAssertFalse(BoardFilter(search: "   ").narrows)
+        XCTAssertEqual(keys(BoardFilter(project: two, search: "queue")), [c])
+        XCTAssertEqual(keys(BoardFilter(status: .draft, waiting: true, search: "queue")), [a])
+
+        let found = try XCTUnwrap(tasks.first { $0.key == a })
+        XCTAssertNil(BoardFilter(search: "send").excerpt(from: found), "the title shows it")
+        XCTAssertEqual(BoardFilter(search: "minute").excerpt(from: found), "\(a).1  …at most once a minute")
+        XCTAssertEqual(BoardFilter(search: "server").excerpt(from: found), "…must reach the server on their own once the phone is online.")
+        XCTAssertEqual(BoardFilter(search: "entries").excerpt(from: found), "Entries must reach the server on their own once the phone is online.")
+    }
+
+    // MARK: - Hidden tasks
+
+    func testAHiddenTaskLeavesListsAndCountsAndComesBackUnchanged() throws {
+        let project = try store.createBoardProject(name: "orchard").id
+        let key = try task("Old one", .inReview, project: project), other = try task("Other", project: project)
+        try store.addAddition(to: key, text: "More", actor: .person)
+        let before = try store.boardDetail(key)
+        XCTAssertEqual(try store.setHidden(true, taskIDs: [before.task.id, "gone"], actor: .person), [before.task.id])
+        XCTAssertEqual(try store.setHidden(true, taskIDs: [before.task.id], actor: .person), [], "hiding twice changes nothing")
+        let hidden = try store.boardContents()
+        XCTAssertEqual(hidden.projects.first?.count, 1)
+        XCTAssertEqual(hidden.tasks.filter(BoardFilter().matches).map(\.key), [other])
+        XCTAssertEqual(hidden.tasks.filter(BoardFilter(search: "old").matches), [])
+        XCTAssertEqual(hidden.tasks.filter(BoardFilter(waiting: true).matches), [])
+        XCTAssertEqual(hidden.tasks.filter(BoardFilter(hidden: true).matches).map(\.key), [key])
+        XCTAssertEqual(hidden.tasks.filter(BoardFilter(hidden: true, search: "more").matches).map(\.key), [key])
+        XCTAssertEqual(try store.setHidden(false, taskIDs: [before.task.id], actor: .person), [before.task.id])
+        let after = try store.boardDetail(key)
+        XCTAssertEqual(after.task, before.task, "also the time, so an old task does not look new")
+        XCTAssertEqual(after.additions, before.additions)
+        XCTAssertEqual(after.log.map(\.kind), before.log.map(\.kind) + [.hidden, .unhidden])
+        XCTAssertEqual(after.log.last?.actor, .person)
+    }
+
+    func testAHiddenTaskCannotBeTakenOrChanged() throws {
+        let key = try task()
+        try store.addAddition(to: key, text: "One", actor: .person)
+        try store.setHidden(true, taskIDs: [store.boardDetail(key).task.id], actor: .person)
+        assertRefused("is hidden") { try store.take(key, actor: codex) }
+        assertRefused("is hidden") { try store.take("\(key).1", actor: codex) }
+        assertRefused("is hidden") { try store.addAddition(to: key, text: "Two", actor: codex) }
+        assertRefused("is hidden") { try store.moveBoardTask(key, to: .done, by: .person, actor: .person) }
+        assertRefused("is hidden") { try store.describe(key, text: "x") }
+        XCTAssertEqual(try store.boardDetail(key).additions.map(\.state), [.open])
+    }
+
+    func testWorkUnderWayOnAHiddenTaskIsNotLost() throws {
+        let key = try task()
+        try store.take(key, actor: codex)
+        try store.setHidden(true, taskIDs: [store.boardDetail(key).task.id], actor: .person)
+        XCTAssertEqual(try status(key), .inProgress)
+        try store.reportWork(key, text: "Halfway", finish: false, actor: codex)
+        try store.reportWork(key, text: "Ready", finish: true, actor: codex)
+        let detail = try store.boardDetail(key)
+        XCTAssertTrue(detail.task.isHidden, "a report does not bring it back")
+        XCTAssertEqual(detail.task.status, .inReview)
+        XCTAssertEqual(detail.outcome().result, "Ready")
+    }
+
+    func testHidingManyIsOneChange() throws {
+        let project = try store.createBoardProject(name: "orchard").id
+        for index in 0..<150 { _ = try store.addBoardTask(title: "Task \(index)", projectID: project, actor: .person) }
+        let ids = try store.boardContents().tasks.map(\.id)
+        XCTAssertEqual(try store.setHidden(true, taskIDs: ids, actor: .person).count, 150)
+        XCTAssertEqual(try store.boardContents().tasks.filter(BoardFilter().matches), [])
+        XCTAssertEqual(try store.setHidden(false, taskIDs: ids, actor: .person).count, 150)
+    }
+
     // MARK: - Boards made by an older version
 
     /// The tables exactly as version 0.4.1 leaves them.
@@ -230,13 +317,14 @@ final class BoardTests: XCTestCase {
         try db.execute("DROP TABLE task_events")
         try db.execute("DROP TABLE task_additions")
         try db.execute("ALTER TABLE projects DROP COLUMN repo_path")
+        try db.execute("ALTER TABLE tasks DROP COLUMN hidden_at")
         return ("O-1", member, stream)
     }
 
     private func dump(_ tables: [String]) throws -> [String] {
         let db = try SQLiteConnection.openQueryOnly(path: store.paths.boardDB.path, applicationID: PipeStore.applicationID)
         return try tables.flatMap { table in
-            let columns = try db.tableColumns(table).subtracting(["repo_path"]).sorted().map { "quote(\($0))" }.joined(separator: "||'|'||")
+            let columns = try db.tableColumns(table).subtracting(["repo_path", "hidden_at"]).sorted().map { "quote(\($0))" }.joined(separator: "||'|'||")
             return try db.query("SELECT \(columns) FROM \(table) ORDER BY rowid") { $0.string(0) }
         }
     }
@@ -254,6 +342,9 @@ final class BoardTests: XCTestCase {
         assertRefused("older version") { try store.take("O-2", actor: codex) }
         assertRefused("older version") { _ = try store.createBoardProject(name: "new") }
         assertRefused("older version") { _ = try store.looseProject() }
+        let ids = contents.tasks.map(\.id)
+        assertRefused("older version") { try store.setHidden(true, taskIDs: ids, actor: .person) }
+        XCTAssertEqual(contents.tasks.filter(BoardFilter(search: "first asked").matches).map(\.key), [old.key], "an older board can be searched")
         XCTAssertEqual(try dump(["projects", "tasks", "reports", "members"]), before)
         XCTAssertFalse(try store.boardContents().isCurrent)
     }
@@ -271,6 +362,8 @@ final class BoardTests: XCTestCase {
         try store.addAddition(to: old.key, text: "One more", actor: .person)
         XCTAssertEqual(try status(old.key), .toDo)
         XCTAssertEqual(try store.boardDetail(old.key).log.map(\.kind), [.created, .report, .finished, .added])
+        let id = try store.boardDetail(old.key).task.id
+        XCTAssertEqual(try store.setHidden(true, taskIDs: [id], actor: .person), [id], "one update also brings hiding")
     }
 
     func testStreamCommandsAndTheBoardShareOneTask() throws {
@@ -325,8 +418,18 @@ final class BoardTests: XCTestCase {
         XCTAssertEqual(try call(["action": "take", "task": "O-1", "as": "codex/9f2c"]).json["description"] as? String, "As asked.")
         XCTAssertTrue(try call(["action": "status", "task": "O-1", "status": "done"]).failed)
         XCTAssertEqual(try call(["action": "report", "task": "O-1.1", "text": "Finished", "done": true]).json["status"] as? String, "in-review")
+        try store.setHidden(true, taskIDs: [store.boardDetail("O-1").task.id], actor: .person)
+        XCTAssertEqual(try call(["action": "list"]).json["total"] as? Int, 0)
+        XCTAssertEqual(try call(["action": "list", "search": "send"]).json["total"] as? Int, 0)
+        XCTAssertEqual(try call(["action": "list", "status": "in-review"]).json["total"] as? Int, 0)
+        XCTAssertEqual(try call(["action": "list", "hidden": true]).json["total"] as? Int, 1)
+        XCTAssertTrue(try call(["action": "amend", "task": "O-1", "text": "x"]).failed)
+        XCTAssertNotNil(try call(["action": "report", "task": "O-1", "text": "Still here"]).json["hidden"], "the agent is told")
+        try store.setHidden(false, taskIDs: [store.boardDetail("O-1").task.id], actor: .person)
+        XCTAssertEqual(try call(["action": "list", "search": "send"]).json["total"] as? Int, 1)
         let shown = try call(["action": "show", "task": "O-1"]).json
-        XCTAssertEqual((shown["log"] as? [[String: Any]])?.count, 5)
+        XCTAssertNil(shown["hidden"])
+        XCTAssertEqual((shown["log"] as? [[String: Any]])?.count, 8)
         XCTAssertTrue(try call(["action": "upgrade"]).body.contains("unsupported"))
         XCTAssertTrue(try call(["action": "list", "limit": 0]).failed)
     }

@@ -131,6 +131,8 @@ public final class AIBoardMCPServer: @unchecked Sendable {
             command.title = try optString(arguments, "title")
             command.text = try optString(arguments, "text")
             command.done = try optBool(arguments, "done", default: false)
+            command.hidden = try optBool(arguments, "hidden", default: false)
+            command.search = try optString(arguments, "search")
             command.repository = try optString(arguments, "repo")
             command.actor = try optString(arguments, "as")
             command.limit = try optInt(arguments, "limit", default: command.limit)
@@ -756,7 +758,7 @@ public final class AIBoardMCPServer: @unchecked Sendable {
                 description: "Local task list, no binding. task=O-15, addition=O-15.2. Finish with report done=true.",
                 properties: [
                     "action": ["type": "string", "enum": BoardCommand.actions],
-                    "project": s, "task": s, "title": s, "text": s, "done": b, "waiting": b, "repo": s, "as": s, "limit": i,
+                    "project": s, "task": s, "title": s, "text": s, "done": b, "waiting": b, "hidden": b, "search": s, "repo": s, "as": s, "limit": i,
                     "status": ["type": "string", "enum": BoardStatus.allCases.map(\.rawValue)]
                 ],
                 required: ["action"],

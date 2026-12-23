@@ -117,19 +117,25 @@ The window is a list of tasks on this Mac. Click a task and it opens beside the 
 - **New** (`⌘N`) writes a draft. Move it to **To-do** when an agent may take it.
 - **Add to this task** when something is missing. The description never changes. Every addition has its own number, such as `O-15.2`, and an agent can take it on its own. An addition to a task in review or done returns the task to **To-do**.
 - Drag a task, an addition or the key into a terminal or chat: it types `ai-board task show UUID`. Click the key to copy the UUID.
-- **Escape** closes a menu, then a field, then the task.
+- **Search** (`⌘F`, or in the filter menu) looks at titles, keys, descriptions and additions, in the chosen project or in all of them, together with the filter. Done tasks are found too.
+- **Hide** takes a task out of the list, the search and the counts. It is in the status menu of an open task and in the context menu of a row. **Undo** (`⌘Z`) is offered right after. **Hidden tasks** in the filter menu shows them and **Unhide** brings them back. The window never deletes a task.
+- To hide several, `⌘`-click or `⇧`-click them, or list what you want with the filter and press `⌘A`.
+- **Escape** closes the latest thing first: a menu, a field, a selection, the task, the search.
 
 | | Person at the window | Agent, with `ai-board task` or the MCP tool `board` |
 | --- | --- | --- |
 | Create a task, add to a task | Yes | Yes, a new task is a draft |
 | Start a draft | Yes | No |
+| Hide and unhide a task | Yes | No, and hidden tasks are listed only with `--hidden` |
 | Move a task to done | Yes, when every addition is finished | No, only to review |
 
-The stream and tactical commands work as before and do not know these rules. Streams, sessions and live thoughts are available from the command line and MCP and are no longer shown in the window.
+A hidden task keeps its status, additions and log. Nobody can take it, add to it or move it. When an agent is already working on it, its reports still arrive, the answer tells it that the task was hidden, and the task stays hidden.
+
+The stream and tactical commands work as before and do not know these rules: they still list, claim and delete tasks, hidden ones too. Streams, sessions and live thoughts are available from the command line and MCP and are no longer shown in the window.
 
 ### A board made by an older version
 
-The window and `ai-board task` read it as it is. To change it, click **Update this board** once, or run `ai-board task upgrade`. This adds the tables `task_additions` and `task_events` and the column `projects.repo_path` in one transaction. It changes no existing row and keeps the schema version, so an older app, CLI or MCP server can keep running on the same file. There is no command that takes the tables out again. An older version ignores them: it does not show additions, and deleting a task there deletes its additions too.
+The window and `ai-board task` read it as it is. To change it, click **Update this board** once, or run `ai-board task upgrade`. This adds the tables `task_additions` and `task_events` and the columns `projects.repo_path` and `tasks.hidden_at` in one transaction. It changes no existing row and keeps the schema version, so an older app, CLI or MCP server can keep running on the same file. There is no command that takes the tables out again. An older version ignores them: it does not show additions, it still shows hidden tasks, and deleting a task there deletes its additions too.
 
 ### Try it without touching your board
 

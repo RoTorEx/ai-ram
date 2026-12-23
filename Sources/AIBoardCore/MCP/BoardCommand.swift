@@ -9,8 +9,9 @@ public struct BoardCommand {
 
       ai-board task projects                              List projects
       ai-board task project NAME [--repo PATH]            Create a project, or set its repository
-      ai-board task list [-p NAME] [--status STATUS] [--waiting]
+      ai-board task list [-p NAME] [--status STATUS] [--waiting] [--search TEXT] [--hidden]
                                                           Open tasks; --waiting: an addition nobody has taken
+                                                          --search: also done ones, in titles, keys, descriptions and additions
       ai-board task add TITLE [-p NAME] [--text TEXT | --file PATH]
                                                           New draft. Without -p: the project of this repository
       ai-board task show O-15                             Description, additions and log
@@ -24,6 +25,7 @@ public struct BoardCommand {
       ai-board task upgrade                               Prepare a board made by an older version, once
 
     Statuses: draft, to-do, in-progress, in-review, done. Only the person at the window starts a draft or moves a task to done.
+    The person can hide a task. It stays out of lists and cannot be taken or changed. Reports on work under way still arrive.
     The log records who acts. Name yourself with --as codex/9f2c or AI_BOARD_ACTOR.
     """
 
@@ -35,6 +37,8 @@ public struct BoardCommand {
     public var title: String?
     public var text: String?
     public var done = false
+    public var hidden = false
+    public var search: String?
     public var repository: String?
     public var actor: String?
     public var limit = 50
@@ -63,8 +67,8 @@ public struct BoardCommand {
                 guard let found = try find(name) else { throw BoardError(message: "There is no project '\(name)'.") }
                 return found.id
             }
-            let filter = BoardFilter(project: selected, status: try status.map(Self.parseStatus), waiting: waiting)
-            let found = board.tasks.filter { filter.matches($0) && (filter.status != nil || $0.status != .done) }
+            let filter = BoardFilter(project: selected, status: try status.map(Self.parseStatus), waiting: waiting, hidden: hidden, search: search ?? "")
+            let found = board.tasks.filter { filter.matches($0) && (filter.status != nil || filter.isSearching || filter.hidden || $0.status != .done) }
             let names = Dictionary(uniqueKeysWithValues: board.projects.map { ($0.id, $0.name) })
             return [
                 "tasks": found.prefix(limit).map { task in
@@ -133,7 +137,9 @@ public struct BoardCommand {
     }
 
     private static func short(_ detail: BoardTaskDetail) -> [String: Any] {
-        ["key": detail.task.key, "id": detail.task.id, "status": detail.task.status.rawValue, "unfinished_additions": detail.unfinished]
+        var out: [String: Any] = ["key": detail.task.key, "id": detail.task.id, "status": detail.task.status.rawValue, "unfinished_additions": detail.unfinished]
+        if detail.task.isHidden { out["hidden"] = "The person hid this task. Stop working on it unless they tell you otherwise." }
+        return out
     }
 
     private static func json(_ detail: BoardTaskDetail, log: Bool = false) -> [String: Any] {

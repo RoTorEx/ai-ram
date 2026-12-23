@@ -104,6 +104,8 @@ struct BoardDrawer: View {
             request(outcome: detail.outcome(), isTask: true) {
                 if !detail.description.isEmpty {
                     BoardMarkdown(detail.description)
+                } else if task.isHidden {
+                    Text("No description").foregroundStyle(Ink.muted)
                 } else if model.editor == .description {
                     BoardWriter(prompt: "What should be done?", save: model.write, cancel: { model.edit(nil) })
                 } else {
@@ -118,7 +120,12 @@ struct BoardDrawer: View {
                 .drags(task, addition: addition.number)
                 .help("\(task.key).\(addition.number). Drag it into a terminal or chat.")
             }
-            if model.editor == .addition {
+            if task.isHidden {
+                HStack(spacing: 12) {
+                    Text("This task is hidden.").foregroundStyle(Ink.muted)
+                    Button("Unhide") { model.setHidden(false, [task.id]) }.buttonStyle(OutlineButton())
+                }
+            } else if model.editor == .addition {
                 BoardWriter(prompt: "What should be added?", save: model.write, cancel: { model.edit(nil) })
             } else if !detail.description.isEmpty {
                 Button("Add to this task") { model.edit(.addition) }.buttonStyle(OutlineButton())
@@ -288,6 +295,7 @@ private struct ActivityLog: View {
     private func minor(_ entry: BoardEntry) -> String {
         switch entry.kind {
         case .created: return "\(entry.actor.label.capitalizedFirst) created the task"
+        case .hidden, .unhidden: return "\(entry.actor.label.capitalizedFirst) \(entry.kind == .hidden ? "hid" : "unhid") the task"
         case .status: return "\(entry.actor.label.capitalizedFirst) moved it to \(entry.to?.label.lowercased() ?? "")"
         default: return entry.text
         }

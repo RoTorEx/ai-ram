@@ -719,8 +719,8 @@ struct AIBoardCLI {
         }
         let f = try parseFlags(
             Array(args.dropFirst()),
-            valueFlags: ["-p", "--project", "--status", "--text", "--file", "--repo", "--as", "--limit"],
-            boolFlags: ["--waiting", "--done"]
+            valueFlags: ["-p", "--project", "--status", "--text", "--file", "--repo", "--as", "--limit", "--search"],
+            boolFlags: ["--waiting", "--done", "--hidden"]
         )
         let project = f.values["-p"] ?? f.values["--project"]
         var command = BoardCommand(store: PipeStore(paths: paths))
@@ -728,6 +728,8 @@ struct AIBoardCLI {
         command.status = f.values["--status"]
         command.waiting = f.bools.contains("--waiting")
         command.done = f.bools.contains("--done")
+        command.hidden = f.bools.contains("--hidden")
+        command.search = f.values["--search"]
         command.repository = f.values["--repo"]
         command.actor = f.values["--as"] ?? actor
         command.limit = try intFlag(f.values["--limit"], default: command.limit, name: "--limit")

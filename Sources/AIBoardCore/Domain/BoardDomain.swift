@@ -54,7 +54,7 @@ public struct BoardProject: Identifiable, Equatable, Sendable {
     public let isLoose: Bool
     /// The place in the order of creation, which picks the project's colour.
     public let index: Int
-    /// Tasks that are not done.
+    /// Tasks that are neither done nor hidden.
     public let count: Int
 
     public var displayRepository: String {
@@ -73,6 +73,12 @@ public struct BoardTask: Identifiable, Equatable, Sendable {
     /// Additions nobody has taken.
     public let waiting: Int
     public let updatedAt: String
+    /// Hidden tasks keep everything and appear only when asked for.
+    public let isHidden: Bool
+    public let body: String
+    public let additions: [BoardAddition]
+    /// Everything a search looks at, ready to compare.
+    let folded: String
 }
 
 public struct BoardAddition: Identifiable, Equatable, Sendable {
@@ -84,7 +90,7 @@ public struct BoardAddition: Identifiable, Equatable, Sendable {
 
 public struct BoardEntry: Identifiable, Equatable, Sendable {
     public enum Kind: String, Sendable {
-        case created, taken, report, blocked, finished, added, status
+        case created, taken, report, blocked, finished, added, status, hidden, unhidden
     }
     public let id: String
     public let at: String
@@ -160,7 +166,7 @@ public struct BoardTaskDetail: Equatable, Sendable {
     public var moments: [BoardMoment] {
         var rows: [BoardMoment] = []
         for entry in log.reversed() {
-            let minor = entry.kind == .report || entry.kind == .created || (entry.kind == .status && entry.to != .done)
+            let minor = [.report, .created, .hidden, .unhidden].contains(entry.kind) || (entry.kind == .status && entry.to != .done)
             if !minor {
                 rows.append(.event(entry))
             } else if case .notes(let notes) = rows.last {

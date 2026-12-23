@@ -72,6 +72,7 @@ public final class PipeStore: @unchecked Sendable {
             created_at TEXT NOT NULL,
             created_by TEXT,
             member_id TEXT REFERENCES members(id),
+            hidden_at TEXT,
             UNIQUE(project_id, seq)
         )
         """,

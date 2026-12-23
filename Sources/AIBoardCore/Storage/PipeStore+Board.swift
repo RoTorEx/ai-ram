@@ -35,9 +35,10 @@ extension PipeStore {
 
     func isCurrentBoard(_ db: SQLiteConnection) throws -> Bool {
         try db.tableExists("task_events") && db.tableExists("task_additions") && db.tableColumns("projects").contains("repo_path")
+            && db.tableColumns("tasks").contains("hidden_at")
     }
 
-    /// Adds two tables and up to three columns in one transaction. No existing row changes, and older versions keep working.
+    /// Adds two tables and up to four columns in one transaction. No existing row changes, and older versions keep working.
     /// Nothing calls this on its own: a person runs it once per board.
     @discardableResult
     public func upgradeBoard() throws -> Bool {
@@ -48,7 +49,12 @@ extension PipeStore {
             if try !db.tableColumns("projects").contains("repo_path") {
                 try db.execute("ALTER TABLE projects ADD COLUMN repo_path TEXT")
             }
-            for statement in Self.boardSchema { try db.execute(statement) }
+            if try !db.tableColumns("tasks").contains("hidden_at") {
+                try db.execute("ALTER TABLE tasks ADD COLUMN hidden_at TEXT")
+            }
+            if try !db.tableExists("task_events") {
+                for statement in Self.boardSchema { try db.execute(statement) }
+            }
             return true
         }
         if changed { AIBoardIPC.postBoardChanged() }
@@ -88,7 +94,7 @@ extension PipeStore {
         let rows = try db.query(
             """
             SELECT p.id, p.name, \(prefix), \(current ? "p.repo_path" : "NULL"), p.hop_key,
-                   (SELECT COUNT(*) FROM tasks t WHERE t.project_id=p.id AND t.status!='done')
+                   (SELECT COUNT(*) FROM tasks t WHERE t.project_id=p.id AND t.status!='done'\(current ? " AND t.hidden_at IS NULL" : ""))
             FROM projects p ORDER BY p.created_at, p.id
             """
         ) { ($0.string(0), $0.string(1), $0.text(2), $0.text(3), $0.string(4), $0.int(5)) }
@@ -100,19 +106,29 @@ extension PipeStore {
     }
 
     private func readTasks(_ db: SQLiteConnection, current: Bool, id: String? = nil) throws -> [BoardTask] {
-        let latestEvent = current ? "COALESCE((SELECT MAX(at) FROM task_events e WHERE e.task_id=t.id),'')" : "''"
-        let waiting = current ? "(SELECT COUNT(*) FROM task_additions a WHERE a.task_id=t.id AND a.state='open')" : "0"
+        // Hiding and unhiding are not work, so they do not make a task look new.
+        let latestEvent = current ? "COALESCE((SELECT MAX(at) FROM task_events e WHERE e.task_id=t.id AND e.kind NOT IN ('hidden','unhidden')),'')" : "''"
+        var additions: [String: [BoardAddition]] = [:]
+        if current {
+            let rows = try db.query("SELECT task_id, number, body, state FROM task_additions \(id == nil ? "" : "WHERE task_id=?") ORDER BY number", id.map { [.text($0)] } ?? []) {
+                ($0.string(0), BoardAddition(number: $0.int(1), text: $0.string(2), state: AdditionState(rawValue: $0.string(3)) ?? .open))
+            }
+            for (task, addition) in rows { additions[task, default: []].append(addition) }
+        }
         return try db.query(
             """
-            SELECT t.id, COALESCE(\(try taskKeyColumn(db)), '#' || t.seq), t.project_id, t.title, t.status, \(waiting),
+            SELECT t.id, COALESCE(\(try taskKeyColumn(db)), '#' || t.seq), t.project_id, t.title, t.status, t.body, \(current ? "t.hidden_at" : "NULL"),
                    MAX(t.created_at, COALESCE(t.claimed_at,''),
                        COALESCE((SELECT MAX(at) FROM reports r WHERE r.task_id=t.id),''), \(latestEvent)) AS latest
             FROM tasks t \(id == nil ? "" : "WHERE t.id=?") ORDER BY latest DESC, t.id DESC
             """,
             id.map { [.text($0)] } ?? []
         ) {
-            BoardTask(id: $0.string(0), key: $0.string(1), projectID: $0.string(2), title: $0.string(3),
-                      status: BoardStatus(database: $0.string(4)), waiting: $0.int(5), updatedAt: $0.string(6))
+            let id = $0.string(0), key = $0.string(1), title = $0.string(3), body = $0.string(5), mine = additions[id] ?? []
+            let texts = [key, title, body] + mine.flatMap { ["\(key).\($0.number)", $0.text] }
+            return BoardTask(id: id, key: key, projectID: $0.string(2), title: title, status: BoardStatus(database: $0.string(4)),
+                             waiting: mine.filter { $0.state == .open }.count, updatedAt: $0.string(7), isHidden: $0.text(6) != nil,
+                             body: body, additions: mine, folded: BoardFilter.fold(texts.joined(separator: "\n")))
         }
     }
 
@@ -121,20 +137,14 @@ extension PipeStore {
         return task
     }
 
-    private func readAdditions(_ db: SQLiteConnection, taskID: String) throws -> [BoardAddition] {
-        try db.query("SELECT number, body, state FROM task_additions WHERE task_id=? ORDER BY number", [.text(taskID)]) {
-            BoardAddition(number: $0.int(0), text: $0.string(1), state: AdditionState(rawValue: $0.string(2)) ?? .open)
-        }
-    }
-
     private func readDetail(_ db: SQLiteConnection, task: BoardTask, current: Bool) throws -> BoardTaskDetail {
-        let additions = current ? try readAdditions(db, taskID: task.id) : []
+        let additions = task.additions
         guard let row = try db.query(
             """
-            SELECT t.body, t.created_at, t.created_by, t.claimed_at,
+            SELECT t.created_at, t.created_by, t.claimed_at,
                    (SELECT m.vendor || ' (' || m.session_name || ') | ' || m.session_id FROM members m WHERE m.id=t.member_id)
             FROM tasks t WHERE t.id=?
-            """, [.text(task.id)], map: { ($0.string(0), $0.string(1), $0.text(2), $0.text(3), $0.text(4)) }
+            """, [.text(task.id)], map: { ($0.string(0), $0.text(1), $0.text(2), $0.text(3)) }
         ).first else { throw BoardError(message: "This task is no longer on the board.") }
 
         var log: [BoardEntry] = !current ? [] : try db.query(
@@ -149,8 +159,8 @@ extension PipeStore {
             )
         }
         // Work done through the stream commands has reports and a claim time, but no events.
-        let worker = BoardActor(stored: row.4)
-        if let claimed = row.3, !log.contains(where: { $0.at == claimed }) {
+        let worker = BoardActor(stored: row.3)
+        if let claimed = row.2, !log.contains(where: { $0.at == claimed }) {
             log.append(BoardEntry(id: "claim", at: claimed, actor: worker, kind: .taken, addition: nil, also: [], text: "", to: nil))
         }
         let known = current ? "AND id NOT IN (SELECT report_id FROM task_events WHERE task_id=r.task_id AND report_id IS NOT NULL)" : ""
@@ -160,10 +170,10 @@ extension PipeStore {
                               kind: kind == "done" ? .finished : kind == "blocked" ? .blocked : .report,
                               addition: nil, also: [], text: $0.string(3), to: kind == "done" ? .inReview : nil)
         }
-        log.append(BoardEntry(id: "created", at: row.1, actor: BoardActor(stored: row.2), kind: .created, addition: nil, also: [], text: "", to: nil))
+        log.append(BoardEntry(id: "created", at: row.0, actor: BoardActor(stored: row.1), kind: .created, addition: nil, also: [], text: "", to: nil))
         // Stamps have a fixed width, so they sort as text. The sort must be stable: one action can write two entries.
         let sorted = log.enumerated().sorted { ($0.element.at, $0.element.id == "created" ? 0 : 1, $0.offset) < ($1.element.at, $1.element.id == "created" ? 0 : 1, $1.offset) }
-        return BoardTaskDetail(task: task, description: row.0, additions: additions, log: sorted.map(\.element))
+        return BoardTaskDetail(task: task, description: task.body, additions: additions, log: sorted.map(\.element))
     }
 
     // MARK: - Finding a task
@@ -272,9 +282,9 @@ extension PipeStore {
     public func describe(_ ref: String, text: String) throws {
         let text = try DomainValidation.validateBody(text)
         try write { db in
-            let id = try resolveBoardRef(db, ref).taskID
-            try BoardRules.checkDescribe(current: taskBody(db, id: id))
-            try db.run("UPDATE tasks SET body=? WHERE id=?", [.text(text), .text(id)])
+            let task = try visibleTask(db, id: resolveBoardRef(db, ref).taskID)
+            try BoardRules.checkDescribe(current: task.body)
+            try db.run("UPDATE tasks SET body=? WHERE id=?", [.text(text), .text(task.id)])
         }
     }
 
@@ -283,7 +293,7 @@ extension PipeStore {
     public func addAddition(to ref: String, text: String, actor: BoardActor, project: String? = nil) throws -> String {
         let text = try DomainValidation.validateBody(text)
         return try write { db in
-            let task = try readTask(db, id: resolveBoardRef(db, ref, project: project).taskID)
+            let task = try visibleTask(db, id: resolveBoardRef(db, ref, project: project).taskID)
             let number = (try db.scalarInt("SELECT MAX(number) FROM task_additions WHERE task_id=?", [.text(task.id)]) ?? 0) + 1
             try db.run("INSERT INTO task_additions(task_id, number, body) VALUES (?,?,?)", [.text(task.id), .integer(number), .text(text)])
             let next = BoardRules.statusAfterAdding(to: task.status), at = AIBoardTime.utcStamp()
@@ -297,7 +307,7 @@ extension PipeStore {
     public func take(_ ref: String, actor: BoardActor, project: String? = nil) throws {
         try write { db in
             let (id, number) = try resolveBoardRef(db, ref, project: project)
-            let task = try readTask(db, id: id), at = AIBoardTime.utcStamp()
+            let task = try visibleTask(db, id: id), at = AIBoardTime.utcStamp()
             if let number {
                 let (state, owner) = try additionState(db, task, number)
                 try BoardRules.checkTakeAddition(key: "\(task.key).\(number)", status: task.status, state: state, takenBy: owner.map { BoardActor(stored: $0).label })
@@ -306,7 +316,7 @@ extension PipeStore {
                 try log(db, task.id, .taken, actor, addition: number, at: at)
             } else {
                 try BoardRules.checkTakeTask(key: task.key, status: task.status)
-                let open = try readAdditions(db, taskID: task.id).filter { $0.state == .open }.map(\.number)
+                let open = task.additions.filter { $0.state == .open }.map(\.number)
                 for number in open { try setAddition(db, task.id, number, .taken, by: actor) }
                 try move(db, task, to: .inProgress, at: at)
                 try log(db, task.id, .taken, actor, also: open, at: at)
@@ -342,7 +352,7 @@ extension PipeStore {
         try write { db in
             let (id, number) = try resolveBoardRef(db, ref, project: project)
             guard number == nil else { throw BoardError(message: "An addition has no status of its own. Take it, then report with done.") }
-            let task = try readTask(db, id: id)
+            let task = try visibleTask(db, id: id)
             guard task.status != status else { return }
             try BoardRules.checkMove(key: task.key, from: task.status, to: status, by: mover, unfinished: unfinished(db, task.id))
             if BoardRules.releasesAdditions(movingTo: status) {
@@ -354,7 +364,28 @@ extension PipeStore {
         }
     }
 
+    /// Hides tasks or brings them back, all of them or none. A hidden task keeps its status, additions and log.
+    /// Returns the tasks that changed. There is no command for it: only the window calls this.
+    @discardableResult
+    public func setHidden(_ hidden: Bool, taskIDs: [String], actor: BoardActor) throws -> [String] {
+        try write { db in
+            let at = AIBoardTime.utcStamp()
+            return try taskIDs.filter { id in
+                let changed = try db.run("UPDATE tasks SET hidden_at=? WHERE id=? AND hidden_at IS \(hidden ? "" : "NOT ")NULL",
+                                         [hidden ? .text(at) : .null, .text(id)]) == 1
+                if changed { try log(db, id, hidden ? .hidden : .unhidden, actor, at: at) }
+                return changed
+            }
+        }
+    }
+
     // MARK: - Rows
+
+    private func visibleTask(_ db: SQLiteConnection, id: String) throws -> BoardTask {
+        let task = try readTask(db, id: id)
+        try BoardRules.checkVisible(key: task.key, isHidden: task.isHidden)
+        return task
+    }
 
     private func additionState(_ db: SQLiteConnection, _ task: BoardTask, _ number: Int) throws -> (state: AdditionState, owner: String?) {
         guard let row = try db.query(

@@ -14,6 +14,9 @@ struct AIBoardApp: App {
                     Button("New Task") { delegate.showWindow(); delegate.model.edit(.task) }.keyboardShortcut("n")
                     Button("New Project") { delegate.showWindow(); delegate.model.edit(.project) }.keyboardShortcut("n", modifiers: [.command, .shift])
                 }
+                CommandGroup(replacing: .textEditing) {
+                    Button("Search") { delegate.showWindow(); delegate.model.beginSearch() }.keyboardShortcut("f")
+                }
             }
     }
 }
@@ -31,7 +34,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var board: BoardWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        showWindow()
+        // Opening the app brings it to the front anyway. Opened in the background, it stays there.
+        showWindow(activate: false)
         BoardNotifier.shared.prepare(enabled: !model.hasExplicitDatabase)
     }
 
@@ -40,13 +44,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return false
     }
 
-    func showWindow() {
+    func showWindow(activate: Bool = true) {
         if board == nil { board = BoardWindow(model: model) }
         let opening = board?.isVisible == false
         board?.makeKeyAndOrderFront(nil)
         // With keyboard navigation on, the first button would open with a ring around it.
         if opening { DispatchQueue.main.async { self.board?.makeFirstResponder(nil) } }
-        NSApp.activate(ignoringOtherApps: true)
+        if activate { NSApp.activate(ignoringOtherApps: true) }
     }
 }
 
@@ -57,8 +61,10 @@ final class BoardWindow: NSWindow {
     static let drawerWidth: CGFloat = 420
     private static let minHeight: CGFloat = 360
     private var movedLeftBy: CGFloat = 0
+    private let model: BoardModel
 
     init(model: BoardModel) {
+        self.model = model
         super.init(contentRect: NSRect(x: 0, y: 0, width: Self.listWidth, height: 500),
                    styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
         title = "AI Board"
@@ -77,8 +83,12 @@ final class BoardWindow: NSWindow {
         center()
         if !model.hasExplicitDatabase { setFrameAutosaveName("AI Board") }
         setWidth(Self.listWidth, animated: false)
+        model.undo = undoManager
         model.onDrawer = { [weak self] open in self?.setWidth(open ? Self.listWidth + Self.drawerWidth : Self.listWidth, animated: true) }
     }
+
+    /// Command-A selects the listed tasks, unless a text field takes it first.
+    override func selectAll(_ sender: Any?) { model.selectAll() }
 
     private func setWidth(_ width: CGFloat, animated: Bool) {
         contentMinSize = NSSize(width: Self.listWidth, height: Self.minHeight)

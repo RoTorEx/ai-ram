@@ -20,6 +20,7 @@ enum Ink {
     static let list = Color(0xF1F2F4, 0x1B1D20)
     static let line = Color(0x000000, 0xFFFFFF, alpha: (0.10, 0.12))
     static let hover = Color(0x000000, 0xFFFFFF, alpha: (0.05, 0.07))
+    static let selection = Color(0x17191C, 0xF1F2F3, alpha: (0.12, 0.15))
     /// Only for an addition nobody has taken, and for the field being written.
     static let accent = Color(0xD63A1E, 0xFF7455)
     static let onAccent = Color(0xFFFFFF, 0x2A0B04)

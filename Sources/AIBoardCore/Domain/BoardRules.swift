@@ -103,6 +103,11 @@ public enum BoardRules {
         }
     }
 
+    /// A hidden task stays as it is until it is unhidden. Reports are still accepted, so that work already under way is not lost.
+    public static func checkVisible(key: String, isHidden: Bool) throws {
+        if isHidden { throw BoardError(message: "\(key) is hidden. Only the person at the window unhides a task.") }
+    }
+
     /// Only the person moves a task to done or starts a draft. Nobody can finish a task that has unfinished additions.
     public static func checkMove(key: String, from: BoardStatus, to: BoardStatus, by mover: BoardMover, unfinished: Int) throws {
         if mover == .agent {
@@ -124,23 +129,66 @@ public enum BoardRules {
     }
 }
 
-/// Status, project and "an addition nobody has taken" narrow the list together.
+/// Everything that narrows the list works together. Hidden tasks appear only when asked for, and then alone.
 public struct BoardFilter: Equatable, Sendable {
     public var project: String?
     public var status: BoardStatus?
     public var waiting: Bool
+    public var hidden: Bool
+    public var search: String {
+        didSet { words = Self.words(in: search) }
+    }
+    private var words: [String]
 
-    public init(project: String? = nil, status: BoardStatus? = nil, waiting: Bool = false) {
+    public init(project: String? = nil, status: BoardStatus? = nil, waiting: Bool = false, hidden: Bool = false, search: String = "") {
         self.project = project
         self.status = status
         self.waiting = waiting
+        self.hidden = hidden
+        self.search = search
+        words = Self.words(in: search)
     }
 
-    public var narrows: Bool { status != nil || waiting }
+    public var isSearching: Bool { !words.isEmpty }
+    /// Something other than the choice of a project decides what is listed.
+    public var narrows: Bool { status != nil || waiting || hidden || isSearching }
 
     public func matches(_ task: BoardTask) -> Bool {
         (project == nil || task.projectID == project)
             && (status == nil || task.status == status)
             && (!waiting || task.waiting > 0)
+            && task.isHidden == hidden
+            && words.allSatisfy(task.folded.contains)
+    }
+
+    /// Why a task was found, when its title and key do not show it.
+    public func excerpt(from task: BoardTask) -> String? {
+        let visible = Self.fold(task.key + " " + task.title)
+        guard let word = words.first(where: { !visible.contains($0) }) else { return nil }
+        let additions = task.additions.map { (key: "\(task.key).\($0.number)", text: $0.text) }
+        if let named = additions.first(where: { Self.fold($0.key).contains(word) }) { return "\(named.key)  \(Self.line(named.text))" }
+        if let hit = Self.around(word, in: task.body) { return hit }
+        for addition in additions {
+            if let hit = Self.around(word, in: addition.text) { return "\(addition.key)  \(hit)" }
+        }
+        return nil
+    }
+
+    /// Case and accents do not matter, in any alphabet.
+    static func fold(_ text: String) -> String { text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil) }
+
+    private static func words(in search: String) -> [String] { fold(search).split(whereSeparator: \.isWhitespace).map(String.init) }
+
+    private static func line(_ text: String) -> String { text.split(whereSeparator: \.isWhitespace).joined(separator: " ") }
+
+    /// The text from a few words before the match on. The row cuts off the rest.
+    private static func around(_ word: String, in text: String) -> String? {
+        let text = line(text)
+        guard let match = text.range(of: word, options: [.caseInsensitive, .diacriticInsensitive]) else { return nil }
+        guard let near = text.index(match.lowerBound, offsetBy: -16, limitedBy: text.startIndex), near > text.startIndex,
+              let space = text[near..<match.lowerBound].firstIndex(of: " ") else {
+            return String(text[(text.distance(from: text.startIndex, to: match.lowerBound) > 16 ? match.lowerBound : text.startIndex)...])
+        }
+        return "…" + text[text.index(after: space)...]
     }
 }

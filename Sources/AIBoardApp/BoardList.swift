@@ -42,6 +42,7 @@ struct BoardList: View {
     var body: some View {
         VStack(spacing: 0) {
             header
+            if model.isSearching { SearchField(model: model) }
             ScrollViewReader { reader in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 0) {
@@ -53,6 +54,7 @@ struct BoardList: View {
                 }
                 .onChange(of: model.editor) { if $0 == .task { reader.scrollTo("new", anchor: .top) } }
             }
+            ListFooter(model: model)
         }
     }
 
@@ -81,28 +83,46 @@ struct BoardList: View {
 
     @ViewBuilder private var rows: some View {
         let groups = model.groups
+        if model.filter.hidden { hiddenHeading }
         if let error = model.readError {
             message(error)
         } else if groups.isEmpty && model.filter.narrows {
-            message("Nothing matches the filter.")
-            Button("Clear the filter") { model.clearFilter() }.buttonStyle(OutlineButton()).padding(.leading, 16)
+            let search = model.filter.search.trimmingCharacters(in: .whitespacesAndNewlines)
+            message(search.isEmpty ? model.filter.status == nil && !model.filter.waiting ? "No hidden tasks." : "Nothing matches the filter."
+                : "Nothing found for “\(search)”\(model.project.map { " in \($0.name)" } ?? "").")
+            if model.filter.status != nil || model.filter.waiting {
+                Button("Clear the filter") { model.clearFilter() }.buttonStyle(OutlineButton()).padding(.leading, 16)
+            } else if !search.isEmpty && model.project != nil {
+                Button("Search all projects") { model.choose(project: nil) }.buttonStyle(OutlineButton()).padding(.leading, 16)
+            }
         } else if groups.isEmpty && model.doneCount == 0 {
             message("No tasks here yet.")
         }
         ForEach(groups, id: \.project.id) { group in
             if model.filter.project == nil { ProjectHeading(project: group.project, color: model.color(of: group.project.id).color) }
             ForEach(group.tasks) { task in
-                TaskRow(task: task, project: group.project.name, color: model.color(of: task.projectID).color, isOpen: task.id == model.openTask) { model.toggle(task) }
+                TaskRow(task: task, project: group.project.name, color: model.color(of: task.projectID).color, isOpen: task.id == model.openTask,
+                        isSelected: model.selection.contains(task.id), excerpt: model.filter.excerpt(from: task), model: model)
             }
         }
         if model.doneCount > 0 {
-            Button("\(model.showsDone ? "Hide" : "Show") \(model.doneCount) done") { model.showsDone.toggle() }
+            Button("\(model.showsDone ? "Fold" : "Show") \(model.doneCount) done") { model.showsDone.toggle() }
                 .buttonStyle(.plain)
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(Ink.muted)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 9)
         }
+    }
+
+    private var hiddenHeading: some View {
+        HStack {
+            Label("Hidden tasks", systemImage: "archivebox").font(.system(size: 13, weight: .semibold))
+            Spacer()
+            Button("Back to the list") { model.showHidden(false) }.buttonStyle(.plain).foregroundStyle(Ink.muted)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 6)
     }
 
     private func message(_ text: String) -> some View {
@@ -146,30 +166,106 @@ private struct TaskRow: View {
     let project: String
     let color: Color
     let isOpen: Bool
-    let action: () -> Void
+    let isSelected: Bool
+    let excerpt: String?
+    let model: BoardModel
     @State private var hovered = false
 
     var body: some View {
         HStack(spacing: 9) {
             StatusSymbol(status: task.status, color: isOpen ? .white : nil, cut: isOpen ? color : Ink.list)
-            Text(task.title).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(task.title).lineLimit(1)
+                if let excerpt { Text(excerpt).font(.system(size: 11.5)).foregroundStyle(isOpen ? .white.opacity(0.85) : Ink.muted).lineLimit(1) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
             WaitingBadge(count: task.waiting)
             Text(BoardClock.short(task.updatedAt)).font(.system(size: 12)).monospacedDigit().foregroundStyle(isOpen ? .white : Ink.muted)
         }
         .foregroundStyle(isOpen ? .white : Ink.text)
         .padding(.leading, 16)
         .padding(.trailing, 14)
-        .frame(height: 30)
-        .background(isOpen ? color : hovered ? Ink.hover : .clear)
+        .frame(height: excerpt == nil ? 30 : 44)
+        .background(isOpen ? color : isSelected ? Ink.selection : hovered ? Ink.hover : .clear)
+        .overlay(alignment: .leading) { if isSelected { Rectangle().fill(isOpen ? .white : Ink.text).frame(width: 4) } }
         .contentShape(Rectangle())
         .onHover { hovered = $0 }
-        .onTapGesture(perform: action)
+        .onTapGesture {
+            let keys = NSApp.currentEvent?.modifierFlags ?? []
+            model.click(task, command: keys.contains(.command), shift: keys.contains(.shift))
+        }
+        .contextMenu {
+            Button(isSelected ? "Deselect" : "Select") { model.select(task) }
+            Button(task.isHidden ? "Unhide" : "Hide") { model.setHidden(!task.isHidden, isSelected ? Array(model.selection) : [task.id]) }
+        }
         .drags(task)
         .help(task.title)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(task.title), \(task.status.label), \(project)\(task.waiting > 0 ? ", \(task.waiting) waiting for an agent" : "")")
-        .accessibilityAddTraits(isOpen ? [.isButton, .isSelected] : .isButton)
-        .accessibilityAction(.default, action)
+        .accessibilityLabel("\(task.title), \(task.status.label), \(project)\(task.waiting > 0 ? ", \(task.waiting) waiting for an agent" : "")\(excerpt.map { ", \($0)" } ?? "")")
+        .accessibilityAddTraits(isOpen || isSelected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAction(.default) { model.click(task, command: false, shift: false) }
+        .accessibilityAction(named: isSelected ? "Deselect" : "Select") { model.select(task) }
+        .accessibilityAction(named: task.isHidden ? "Unhide" : "Hide") { model.setHidden(!task.isHidden, [task.id]) }
+    }
+}
+
+private struct SearchField: View {
+    @ObservedObject var model: BoardModel
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        HStack(spacing: 7) {
+            Image(systemName: "magnifyingglass").font(.system(size: 12, weight: .medium)).foregroundStyle(Ink.muted).accessibilityHidden(true)
+            TextField(model.project.map { "Search \($0.name)" } ?? "Search all projects", text: Binding(get: { model.filter.search }, set: { model.search($0) }))
+                .textFieldStyle(.plain)
+                .focused($focused)
+                .onExitCommand { model.escape() }
+            Button { model.endSearch() } label: {
+                Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).foregroundStyle(Ink.muted).frame(width: 20, height: 20).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("Leave the search")
+            .accessibilityLabel("Leave the search")
+        }
+        .padding(.leading, 10)
+        .padding(.trailing, 5)
+        .frame(height: 30)
+        .background(Ink.page, in: RoundedRectangle(cornerRadius: 7))
+        .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(Ink.line))
+        .padding(.horizontal, 12)
+        .padding(.bottom, 6)
+        .onAppear { DispatchQueue.main.async { focused = true } }
+        .onChange(of: model.searchRequests) { _ in focused = true }
+    }
+}
+
+/// Appears for a selection, and after hiding for as long as Undo is offered.
+private struct ListFooter: View {
+    @ObservedObject var model: BoardModel
+
+    var body: some View {
+        if !model.selection.isEmpty {
+            bar {
+                Text("\(model.selection.count) selected").monospacedDigit()
+                Spacer(minLength: 4)
+                Button("Cancel") { model.clearSelection() }.buttonStyle(.plain).foregroundStyle(Ink.muted)
+                Button(model.filter.hidden ? "Unhide" : "Hide") { model.setHidden(!model.filter.hidden, Array(model.selection)) }.buttonStyle(SolidButton())
+            }
+        } else if let notice = model.notice {
+            bar {
+                Text(notice.text).lineLimit(2).help(notice.hidden ? "Nothing is deleted. Hidden tasks are in the filter. Reports of an agent at work still arrive." : "")
+                Spacer(minLength: 4)
+                Button("Undo") { model.undoNotice() }.buttonStyle(OutlineButton())
+            }
+        }
+    }
+
+    private func bar(@ViewBuilder _ content: () -> some View) -> some View {
+        HStack(spacing: 12, content: content)
+            .padding(.leading, 16)
+            .padding(.trailing, 10)
+            .frame(height: 46)
+            .overlay(alignment: .top) { Rectangle().fill(Ink.line).frame(height: 1) }
     }
 }
 
@@ -225,14 +321,15 @@ private struct FilterButton: View {
             HStack(spacing: 4) {
                 if let status = filter.status { StatusSymbol(status: status, cut: Ink.list) }
                 if filter.waiting { Text("+").font(.system(size: 12, weight: .bold)).foregroundStyle(Ink.onAccent).frame(width: 16, height: 16).background(Ink.accent, in: Circle()) }
-                if !filter.narrows { Image(systemName: "line.3.horizontal.decrease").font(.system(size: 13, weight: .medium)).foregroundStyle(Ink.muted) }
+                if filter.hidden { Image(systemName: "archivebox").font(.system(size: 12, weight: .semibold)).foregroundStyle(Ink.text) }
+                if filter.status == nil && !filter.waiting && !filter.hidden { Image(systemName: "line.3.horizontal.decrease").font(.system(size: 13, weight: .medium)).foregroundStyle(Ink.muted) }
             }
             .frame(minWidth: 24, minHeight: 24)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .help("Filter the list")
-        .accessibilityLabel(filter.narrows ? "Filter: \([filter.status?.label, filter.waiting ? "addition waiting" : nil].compactMap { $0 }.joined(separator: ", "))" : "Filter")
+        .accessibilityLabel((["Filter"] + [filter.status?.label, filter.waiting ? "addition waiting" : nil, filter.hidden ? "hidden tasks" : nil].compactMap { $0 }).joined(separator: ", "))
         .anchorPreference(key: MenuAnchor.self, value: .bounds) { [.filter: $0] }
     }
 }
@@ -272,7 +369,7 @@ struct BoardMenuPanel: View {
         switch menu {
         case .project:
             let all = model.contents.projects
-            item("All projects", on: model.filter.project == nil, count: all.reduce(0) { $0 + $1.count }) { square(ProjectColor.loose.color) } action: { model.choose(project: nil) }
+            item("All projects", on: model.filter.project == nil, note: "\(all.reduce(0) { $0 + $1.count })") { square(ProjectColor.loose.color) } action: { model.choose(project: nil) }
             ViewThatFits(in: .vertical) {
                 VStack(spacing: 0) { projects(all) }
                 ScrollView { VStack(spacing: 0) { projects(all) } }
@@ -284,6 +381,8 @@ struct BoardMenuPanel: View {
                 item("New project", on: false) { Image(systemName: "plus").font(.system(size: 10, weight: .bold)).frame(width: 10) } action: { model.edit(.project) }
             }
         case .filter:
+            item("Search", on: false, note: "⌘F") { symbol("magnifyingglass") } action: { model.beginSearch() }
+            divider
             item("Any status", on: model.filter.status == nil) { Color.clear.frame(width: 16, height: 16) } action: { model.choose(status: nil) }
             ForEach(BoardStatus.allCases, id: \.self) { status in
                 item(status.label, on: model.filter.status == status) { StatusSymbol(status: status) } action: { model.choose(status: status) }
@@ -291,6 +390,9 @@ struct BoardMenuPanel: View {
             divider
             item("Waiting for an agent", on: model.filter.waiting) { WaitingBadge(count: 1).scaleEffect(0.85).frame(width: 16) } action: { model.toggleWaiting() }
                 .help("Tasks with an addition nobody has taken")
+            item("Hidden tasks", on: model.filter.hidden, note: "\(model.hiddenCount)") { symbol("archivebox") } action: { model.showHidden(!model.filter.hidden) }
+        case .status where model.detail?.task.isHidden == true:
+            hide(false)
         case .status:
             ForEach(BoardStatus.allCases, id: \.self) { status in
                 let held = (status == .inReview || status == .done) && (model.detail?.unfinished ?? 0) > 0
@@ -299,27 +401,36 @@ struct BoardMenuPanel: View {
                     .opacity(held ? 0.4 : 1)
                     .help(held ? "An addition is not finished" : "")
             }
+            divider
+            hide(true)
         }
     }
 
+    private func hide(_ hidden: Bool) -> some View {
+        item(hidden ? "Hide" : "Unhide", on: false) { symbol(hidden ? "archivebox" : "arrow.uturn.backward") } action: { model.setHidden(hidden, [model.openTask].compactMap { $0 }) }
+            .help(hidden ? "Takes the task out of the list. Nothing is deleted." : "Puts the task back in the list")
+    }
+
+    private func symbol(_ name: String) -> some View { Image(systemName: name).font(.system(size: 11.5, weight: .medium)).foregroundStyle(Ink.muted).frame(width: 16, height: 16) }
+
     private func projects(_ all: [BoardProject]) -> some View {
         ForEach(all) { project in
-            item(project.name, on: model.filter.project == project.id, count: project.count) { square(model.color(of: project.id).color) } action: { model.choose(project: project.id) }
+            item(project.name, on: model.filter.project == project.id, note: "\(project.count)") { square(model.color(of: project.id).color) } action: { model.choose(project: project.id) }
         }
     }
 
     private var divider: some View { Rectangle().fill(Ink.line).frame(height: 1).padding(.vertical, 5) }
     private func square(_ color: Color) -> some View { RoundedRectangle(cornerRadius: 3).fill(color).frame(width: 10, height: 10) }
 
-    private func item(_ title: String, on: Bool, count: Int? = nil, @ViewBuilder icon: () -> some View, action: @escaping () -> Void) -> some View {
-        MenuItem(title: title, on: on, count: count, icon: icon(), action: action)
+    private func item(_ title: String, on: Bool, note: String? = nil, @ViewBuilder icon: () -> some View, action: @escaping () -> Void) -> some View {
+        MenuItem(title: title, on: on, note: note, icon: icon(), action: action)
     }
 }
 
 private struct MenuItem<Icon: View>: View {
     let title: String
     let on: Bool
-    let count: Int?
+    let note: String?
     let icon: Icon
     let action: () -> Void
     @State private var hovered = false
@@ -329,7 +440,7 @@ private struct MenuItem<Icon: View>: View {
             HStack(spacing: 9) {
                 icon.accessibilityHidden(true)
                 Text(title).fontWeight(on ? .bold : .regular).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
-                if let count { Text("\(count)").monospacedDigit().foregroundStyle(Ink.muted) }
+                if let note { Text(note).monospacedDigit().foregroundStyle(Ink.muted) }
             }
             .padding(.horizontal, 9)
             .frame(height: 30)

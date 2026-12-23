@@ -43,7 +43,7 @@ final class BoardNotifier {
     }
 
     func observe(_ board: BoardContents) {
-        let ready = board.tasks.filter { $0.status == .inReview }
+        let ready = board.tasks.filter { $0.status == .inReview && !$0.isHidden }
         NSApp.dockTile.badgeLabel = ready.isEmpty ? nil : "\(ready.count)"
         defer { known = Set(ready.map(\.id)) }
         guard let known, requested else { return }
@@ -103,6 +103,7 @@ final class BoardModel: ObservableObject {
 
     let hasExplicitDatabase: Bool
     var onDrawer: (Bool) -> Void = { _ in }
+    weak var undo: UndoManager?
     private let service: BoardService
     private let observers = NotificationObserverBag()
     private var polling: Task<Void, Never>?
@@ -118,6 +119,16 @@ final class BoardModel: ObservableObject {
     @Published var menu: Menu?
     @Published private(set) var readError: String?
     @Published var actionError: String?
+
+    /// What just happened to which tasks. It offers Undo for a while.
+    struct Notice: Equatable { let ids: [String]; let hidden: Bool; let text: String }
+    @Published private(set) var notice: Notice?
+    @Published private(set) var isSearching = false
+    /// Goes up when the search field should take the keyboard.
+    @Published private(set) var searchRequests = 0
+    private var searchBeganOverTask = false
+    @Published private(set) var selection: Set<String> = []
+    private var selectionAnchor: String?
 
     @Published private(set) var databasePath: String
     @Published private(set) var databases: [DiscoveredDatabase] = []
@@ -166,6 +177,7 @@ final class BoardModel: ObservableObject {
     }
 
     var doneCount: Int { !filter.narrows ? contents.tasks.filter { $0.status == .done && filter.matches($0) }.count : 0 }
+    var hiddenCount: Int { contents.tasks.filter { $0.isHidden && (filter.project == nil || $0.projectID == filter.project) }.count }
 
     // MARK: - Moving around
 
@@ -173,6 +185,7 @@ final class BoardModel: ObservableObject {
 
     func open(_ id: String) {
         (openTask, tab, editor, menu) = (id, .task, nil, nil)
+        searchBeganOverTask = false
         Task {
             await refresh()
             if openTask == id, detail?.task.id == id { onDrawer(true) }
@@ -184,20 +197,128 @@ final class BoardModel: ObservableObject {
         onDrawer(false)
     }
 
-    /// Escape leaves one thing at a time: a menu, a field, the task.
+    /// Escape leaves one thing at a time, the latest first: a menu, a field, a selection, the task, the search.
     func escape() {
-        if menu != nil { (menu, editor) = (nil, editor == .project ? nil : editor) } else if editor != nil { editor = nil } else if openTask != nil { close() }
+        if menu != nil {
+            (menu, editor) = (nil, editor == .project ? nil : editor)
+        } else if editor != nil {
+            editor = nil
+        } else if !selection.isEmpty {
+            clearSelection()
+        } else if isSearching && (openTask == nil || searchBeganOverTask) {
+            endSearch()
+        } else if openTask != nil {
+            close()
+        } else if filter.hidden {
+            showHidden(false)
+        }
     }
 
     func choose(project id: String?) {
         filter.project = id
+        clearSelection()
         (menu, editor) = (nil, nil)
         if let id, let open = contents.tasks.first(where: { $0.id == openTask }), open.projectID != id { close() }
     }
 
-    func choose(status: BoardStatus?) { (filter.status, menu) = (status, nil) }
-    func toggleWaiting() { (filter.waiting, menu) = (!filter.waiting, nil) }
-    func clearFilter() { (filter.status, filter.waiting) = (nil, false) }
+    func choose(status: BoardStatus?) { (filter.status, menu) = (status, nil); clearSelection() }
+    func toggleWaiting() { (filter.waiting, menu) = (!filter.waiting, nil); clearSelection() }
+    func clearFilter() { (filter.status, filter.waiting) = (nil, false); clearSelection() }
+
+    func showHidden(_ on: Bool) {
+        (filter.hidden, menu, notice) = (on, nil, nil)
+        clearSelection()
+        if openTask != nil { close() }
+    }
+
+    // MARK: - Search
+
+    func beginSearch() {
+        if !isSearching { (isSearching, searchBeganOverTask) = (true, openTask != nil) }
+        (menu, editor) = (nil, nil)
+        searchRequests += 1
+    }
+
+    func search(_ text: String) {
+        guard text != filter.search else { return }
+        filter.search = text
+        clearSelection()
+    }
+
+    func endSearch() {
+        isSearching = false
+        search("")
+    }
+
+    // MARK: - Several tasks at once
+
+    /// Command-click picks one task, Shift-click everything up to it. While something is picked, a plain click picks too.
+    func click(_ task: BoardTask, command: Bool, shift: Bool) {
+        if shift, let anchor = selectionAnchor ?? openTask {
+            let rows = groups.flatMap(\.tasks).map(\.id)
+            if let from = rows.firstIndex(of: anchor), let to = rows.firstIndex(of: task.id) {
+                selection.formUnion(rows[min(from, to)...max(from, to)])
+                selectionAnchor = task.id
+                return
+            }
+        }
+        if command || shift || !selection.isEmpty { select(task) } else { toggle(task) }
+    }
+
+    func select(_ task: BoardTask) {
+        if selection.remove(task.id) == nil { selection.insert(task.id) }
+        (selectionAnchor, notice) = (selection.isEmpty ? nil : task.id, nil)
+    }
+
+    func selectAll() {
+        selection = Set(groups.flatMap(\.tasks).filter(filter.matches).map(\.id))
+        notice = nil
+    }
+
+    func clearSelection() { if !selection.isEmpty { (selection, selectionAnchor) = ([], nil) } }
+
+    // MARK: - Hiding
+
+    /// Nothing is deleted. The task keeps its status, additions and log, and can be brought back.
+    func setHidden(_ hidden: Bool, _ ids: [String], undoable: Bool = true) {
+        guard !ids.isEmpty else { return }
+        menu = nil
+        let tasks = contents.tasks.filter { ids.contains($0.id) }
+        let working = hidden ? tasks.filter { $0.status == .inProgress }.count : 0
+        change({ try $0.setHidden(hidden, taskIDs: ids, actor: .person) }, then: { changed in
+            self.clearSelection()
+            guard !changed.isEmpty else { return }
+            if hidden, let open = self.openTask, changed.contains(open) { self.close() }
+            let what = changed.count == 1 ? tasks.first { $0.id == changed[0] }?.key ?? "Task" : "\(changed.count) tasks"
+            let still = working == 0 ? "" : changed.count == 1 ? ", still in progress" : ", \(working) still in progress"
+            self.show(Notice(ids: changed, hidden: hidden, text: "\(what) \(hidden ? "hidden" : "unhidden")\(still)"))
+            if undoable { self.registerUndo(of: hidden, changed) }
+        })
+    }
+
+    /// Registers the way back at once, so that Command-Z walks through several steps and Shift-Command-Z returns.
+    private func registerUndo(of hidden: Bool, _ ids: [String]) {
+        undo?.registerUndo(withTarget: self) { model in
+            MainActor.assumeIsolated {
+                model.registerUndo(of: !hidden, ids)
+                model.setHidden(!hidden, ids, undoable: false)
+            }
+        }
+        undo?.setActionName("Hide")
+    }
+
+    func undoNotice() {
+        guard let notice else { return }
+        setHidden(!notice.hidden, notice.ids, undoable: false)
+    }
+
+    private func show(_ next: Notice) {
+        notice = next
+        Task {
+            try? await Task.sleep(nanoseconds: 12_000_000_000)
+            if notice == next { notice = nil }
+        }
+    }
 
     func toggle(menu next: Menu) { (menu, editor) = (menu == next ? nil : next, nil) }
 
@@ -288,6 +409,9 @@ final class BoardModel: ObservableObject {
         await service.selectDatabase(path)
         databasePath = path
         filter = BoardFilter()
+        (isSearching, notice) = (false, nil)
+        clearSelection()
+        undo?.removeAllActions(withTarget: self)
         await refreshEnvironment()
         await refresh()
     }

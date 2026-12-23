@@ -18,6 +18,7 @@ def options():
     parser.add_argument("--tasks", type=int, help="this many generated tasks instead of the sketch")
     parser.add_argument("--projects", type=int, default=4)
     parser.add_argument("--home", type=Path, help="folder for the board; a new temporary one by default")
+    parser.add_argument("--background", action="store_true", help="do not bring the window to the front")
     parser.add_argument("--no-open", action="store_true", help="only prepare the board and the app")
     parser.add_argument("app_arguments", nargs="*", help="after --, passed to the app")
     return parser.parse_args()
@@ -100,7 +101,7 @@ def main():
     print(f"Board: {home / 'board.db'}")
     print(f"An agent's side: AI_BOARD_HOME='{home}' '{app}/Contents/MacOS/ai-board' task list")
     if not arguments.no_open:
-        subprocess.run(["open", "-n", "--env", f"AI_BOARD_HOME={home}", app, "--args", "--db", home / "board.db", *arguments.app_arguments], check=True)
+        subprocess.run(["open", "-n", *(["-g"] if arguments.background else []), "--env", f"AI_BOARD_HOME={home}", app, "--args", "--db", home / "board.db", *arguments.app_arguments], check=True)
 
 
 main()
