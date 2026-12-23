@@ -68,7 +68,7 @@ struct DatabaseSwitcherView: View {
                         }
                     }
                 }
-                .frame(maxHeight: 220)
+                .frame(height: min(220, CGFloat(databases.count) * 63))
             }
         }
     }

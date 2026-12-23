@@ -9,7 +9,7 @@ AI Board is a native macOS desktop app and bundled CLI (`AI Board.app` + `ai-boa
      - `AIBoardCore` — shared domain models, monotonic RFC 9562 `UUIDv7`, SQLite WAL storage, live telemetry/journal parser, and built-in stdio MCP server.
      - `AIBoardApp` — native SwiftUI macOS desktop app calling `AIBoardCore` directly in-process (zero subprocesses for board reads or writes).
      - `ai-board` (`AIBoardCLI`) — native CLI executable bundled inside `AI Board.app/Contents/MacOS/ai-board` and linked at `~/.local/bin/ai-board`.
-     - `AIBoardCoreTests` — automated XCTest suite covering UUIDv7 monotonicity, projects/streams/tasks, per-project `#seq`, telemetry, 5 client journals, concurrent WAL access, tactical board, and all 4 compacted MCP tools (including a strict `<= 3,600` compact byte schema guard).
+     - `AIBoardCoreTests` — automated XCTest suite covering UUIDv7 monotonicity, projects/streams/tasks, per-project `#seq`, telemetry, 5 client journals, concurrent WAL access, tactical board, the board rules, updating an older board, and all MCP tools (including a strict `<= 3,600` compact byte schema guard).
 2. **Clean UUIDv7 relational identity & one unified home (`~/.ai-board/`):**
    - The selected database owns the flat project list. A name is enough to create a project, including one with no streams or tasks. The original `hop_key` column preserves stable keys for existing boards. Worker sessions record their working directory at bind time and validate its identity on subsequent work.
    - Overridable via `AI_BOARD_HOME` (or per-DB `AI_BOARD_DB`, `AI_BOARD_TACTICAL_DB`, `--db`, `--board-db`, `--tactical-db`).
@@ -27,7 +27,12 @@ AI Board is a native macOS desktop app and bundled CLI (`AI Board.app` + `ai-boa
    - `ai-board agent pulse` is fail-open, never creates missing databases, performs zero writes for non-board sessions (~8.7 ms cold-start CLI), and never runs recursive filesystem scans on the hot hook path (~11.9 ms bound worker).
    - On-demand `agent peek` and `AI Board.app` incrementally tail local client journals (`claude`, `codex`, `kimi`, `qwen`, `antigravity`) with a 64 KB cap per turn, stripping all raw tool stdout/stderr, capping rolling thoughts at 100 entries per worker, and deduplicating by SHA-256 `source_hash`.
 6. **Built-in zero-dependency stdio MCP server (`ai-board mcp`):**
-   - Exposes 4 compact action-dispatched tools (`board_session`, `board_tasks`, `board_worker`, `board_tactical`) covering projects, streams, tasks (UUIDv7 or `#seq`), live worker visibility, and the tactical board over newline-delimited JSON-RPC 2.0 stdio — strictly `<= 3,600` compact bytes (`<= 4,000` bytes spaced / `<= 1,000` tokens), with explicit schemas, MCP annotations, silent notifications, and strict unknown-argument rejection.
-7. **Self-contained local distribution:**
+   - Exposes the tool `board` for the task list in the window (`<= 900` compact bytes) and 4 compact action-dispatched tools (`board_session`, `board_tasks`, `board_worker`, `board_tactical`) covering projects, streams, tasks (UUIDv7 or `#seq`), live worker visibility, and the tactical board over newline-delimited JSON-RPC 2.0 stdio — strictly `<= 3,600` compact bytes (`<= 4,000` bytes spaced / `<= 1,000` tokens), with explicit schemas, MCP annotations, silent notifications, and strict unknown-argument rejection.
+7. **One set of rules for the task list:**
+   - The window, `ai-board task` and the MCP tool `board` change tasks only through `PipeStore+Board.swift`, which asks `BoardRules.swift`. A rule lives there once: a description is written once, additions are numbered and taken separately, an addition returns a task from review or done to to-do, only the person starts a draft or marks a task done, tasks without a repository have their own project.
+   - No binding. An agent signs the log with `--as`, `AI_BOARD_ACTOR` or the session id of its client. The signature is a label and not a proof of identity.
+   - The stream commands keep their own older behaviour on the same rows.
+   - Changes to `board.db` only add tables and columns, and `user_version` stays 1: older versions refuse any other number, and they run next to newer ones on the same file. An older board is updated only on an explicit request.
+8. **Self-contained local distribution:**
    - Single macOS bundle (`scripts/bundle-app.sh` → `dist/AI Board.app` containing both `AI Board` and `ai-board`, codesigned and verified).
    - `make install-local` installs `/Applications/AI Board.app` via `ditto`, verifies the signature, and symlinks `~/.local/bin/ai-board -> /Applications/AI Board.app/Contents/MacOS/ai-board`.

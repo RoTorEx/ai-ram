@@ -111,17 +111,37 @@ Set `INSTALL_DIR="$HOME/Applications"` to install for your user account instead.
 
 The app reads and writes directly through `AIBoardCore` in-process (zero Python or subprocess writes) and syncs instantly with CLI and MCP mutations via `DistributedNotificationCenter`.
 
-**Projects** lists every project saved in the selected database, including empty projects. Click `+` or **New Project**, type a name and press Return. The project opens immediately. Add tasks to its inbox before creating any streams. Use `⌘P` to search or create projects and `⌘[` to return to the overview. Use **Copy Project ID** in the toolbar or **Copy Stream ID** in any stream header — or grab the adjacent **Drag & Drop handle** to drag the pure UUIDv7 directly into any agent chat or terminal.
+The window is a list of tasks on this Mac. Click a task and it opens beside the list with two tabs: **Task** says what was asked and what came of it, **Activity** is the log.
 
-**Task prefix** in **New Project** suggests initials from the project name. For example, Blue Sky starts with `BS-1`. Enter a different prefix or click **Reset** to restore the suggestion. Click the prefix beside the project name in the sidebar to change it later. The inbox and all streams share one counter. Existing tasks keep their keys, including legacy numbers such as `#1`.
+- **All projects** chooses one project or creates one. The button next to it filters by status and by additions that wait for an agent.
+- **New** (`⌘N`) writes a draft. Move it to **To-do** when an agent may take it.
+- **Add to this task** when something is missing. The description never changes. Every addition has its own number, such as `O-15.2`, and an agent can take it on its own. An addition to a task in review or done returns the task to **To-do**.
+- Drag a task, an addition or the key into a terminal or chat: it types `ai-board task show UUID`. Click the key to copy the UUID.
+- **Escape** closes a menu, then a field, then the task.
 
-Each project and stream displays connected **Orchestrators** (project-wide or stream-scoped) and named **Workers**. The **Orchestrators & Workers** panel shows each orchestrator's scope and task count, each worker's live telemetry badge (`Running: ...`, `Thinking`, `Waiting`, `Idle`), a collapsible **Live Feed** of sanitized worker thoughts and tool milestones ordered newest-first, and a clickable tree of each worker's assigned tasks, with **Detach** controls for both roles.
+| | Person at the window | Agent, with `ai-board task` or the MCP tool `board` |
+| --- | --- | --- |
+| Create a task, add to a task | Yes | Yes, a new task is a draft |
+| Start a draft | Yes | No |
+| Move a task to done | Yes, when every addition is finished | No, only to review |
 
-**New Task** (`⌘N`) opens a resizable Markdown editor with a stream picker (Project Inbox or any stream), a one-click **Insert Brief Template** button (`Goal / Constraints / Verify / Report`), and `⌘↩` save. Every task gets an immutable UUIDv7 primary key plus a project task key. The numeric `#seq` reference still works. Drafts can be edited or released in one click with **Release to To Do**; unclaimed **To Do** tasks can also be edited in place or moved across streams with the inline stream picker. When a worker reports `--for-review` or `blocked`, the task surfaces in **Needs Attention**, Dock badge, and local notifications. Approve it in one click or use **Request Changes…** to append Markdown review feedback to the brief and route it back to **To Do** or directly to an idle agent. Filter by **Inbox**, **Review**, **To Do**, **Active**, **Drafts**, or **Done**, search by task key, `#number`, UUID, title, stream, or brief (`⌘F`), and use context menus to copy the key or task UUID, rename/delete idle streams, delete inactive tasks, or clear completed tasks.
+The stream and tactical commands work as before and do not know these rules. Streams, sessions and live thoughts are available from the command line and MCP and are no longer shown in the window.
+
+### A board made by an older version
+
+The window and `ai-board task` read it as it is. To change it, click **Update this board** once, or run `ai-board task upgrade`. This adds the tables `task_additions` and `task_events` and the column `projects.repo_path` in one transaction. It changes no existing row and keeps the schema version, so an older app, CLI or MCP server can keep running on the same file. There is no command that takes the tables out again. An older version ignores them: it does not show additions, and deleting a task there deletes its additions too.
+
+### Try it without touching your board
+
+```sh
+make app && scripts/demo-board.py
+```
+
+This opens a copy of the app under another name on a made-up board in a temporary folder, and prints the command for the agent's side.
 
 **Waiting for work** means a CLI process has registered a bounded wait. A queued task with **Needs a nudge** can be collected the next time the agent checks its stream. **Task claimed** describes the recorded claim. A worker can explicitly recover its running task after a restart. After checking the effects of the prior attempt, an orchestrator can requeue it. A delayed report or retry for an older attempt cannot change the new one.
 
-The desktop app and bundled CLI store projects, streams, tasks, reports, and live telemetry in `~/.ai-board/board.db` (overridable via `AI_BOARD_HOME`, `AI_BOARD_DB`, `--board-db`, or `--db`). The app lists the default database, the active database and saved custom paths so you can switch databases from the sidebar footer or **Settings**. **Settings** also includes one-click **Link CLI** (`~/.local/bin/ai-board -> /Applications/AI Board.app/Contents/MacOS/ai-board`) and **Import ~/.toolbelt DBs** for legacy tactical databases. For a test window, run `open -na "dist/AI Board.app" --args --db /absolute/path/to/test-board.db`. Every session in the workflow needs write access to that database and its SQLite sidecars.
+The desktop app and bundled CLI store projects, streams, tasks, reports, and live telemetry in `~/.ai-board/board.db` (overridable via `AI_BOARD_HOME`, `AI_BOARD_DB`, `--board-db`, or `--db`). The app lists the default database, the active database and saved custom paths so you can switch databases in **Settings** (`⌘,`). **Settings** also includes one-click **Link CLI** (`~/.local/bin/ai-board -> /Applications/AI Board.app/Contents/MacOS/ai-board`) and **Import ~/.toolbelt DBs** for legacy tactical databases. For a test window, run `open -na "dist/AI Board.app" --args --db /absolute/path/to/test-board.db`. Every session in the workflow needs write access to that database and its SQLite sidecars.
 
 The database stores normalized UUIDv7 primary and foreign keys across `projects`, `streams`, `tasks`, `members`, `reports`, `worker_thoughts`, and `agent_bindings`. Projects need only a name. Existing database records keep their UUIDs and keys. Entries that only existed in the external catalog are excluded. Open a separate database through Settings if needed.
 
@@ -129,7 +149,7 @@ The database stores normalized UUIDv7 primary and foreign keys across `projects`
 
 For setup, direct session assignment, and terminal examples, see the [pipe quick start](docs/agent-pipes-quickstart.md).
 
-The bundled native CLI (`ai-board`, symlinked at `~/.local/bin/ai-board -> /Applications/AI Board.app/Contents/MacOS/ai-board`) includes `ai-board agent` and a built-in zero-dependency stdio MCP server (`ai-board mcp`). An agent can use it with or without the desktop window open. Check with `ai-board --help`.
+The bundled native CLI (`ai-board`, symlinked at `~/.local/bin/ai-board -> /Applications/AI Board.app/Contents/MacOS/ai-board`) includes `ai-board agent` and a built-in zero-dependency stdio MCP server (`ai-board mcp`). For the task list in the window an agent needs no session: `ai-board task` prints its commands. An agent can use the CLI with or without the desktop window open. Check with `ai-board --help`.
 
 Create and list projects from the terminal with `ai-board stream create-project "Research"` and `ai-board stream projects`. The latter returns the same projects as `ai-board agent projects`. Use the returned `id` to target the project. Existing `stream ensure-project KEY` scripts remain idempotent. The legacy JSON field `hop_key` is an alias for `key`. The external catalog flag, error, availability and checkout path fields have been removed.
 

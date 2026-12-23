@@ -81,7 +81,7 @@ public enum BoardRules {
         switch status {
         case .toDo: return
         case .draft: throw BoardError(message: "\(key) is a draft. Only the person at the window starts a draft.")
-        case .inProgress: throw BoardError(message: "\(key) is already in progress. Take one of its additions instead, for example \(key).1.")
+        case .inProgress: throw BoardError(message: "\(key) is already in progress. If it has an open addition, take that by its number.")
         case .inReview, .done: throw BoardError(message: "\(key) is \(status.label.lowercased()). Add to it with amend, then take the addition.")
         }
     }

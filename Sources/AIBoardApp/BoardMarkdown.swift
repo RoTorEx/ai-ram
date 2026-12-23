@@ -3,11 +3,19 @@ import SwiftUI
 struct BoardMarkdown: View, Equatable {
     let source: String
 
-    init(_ source: String) { self.source = source }
+    init(_ source: String) {
+        // A line break somebody typed is a line break, also outside code.
+        var inCode = false
+        self.source = source.split(separator: "\n", omittingEmptySubsequences: false).map { line in
+            let fence = line.trimmingCharacters(in: .whitespaces).hasPrefix("```")
+            if fence { inCode.toggle() }
+            return inCode || fence || line.isEmpty ? String(line) : line + "  "
+        }.joined(separator: "\n")
+    }
 
     var body: some View {
         let sections = sections()
-        VStack(alignment: .leading, spacing: 7) {
+        VStack(alignment: .leading, spacing: 12) {
             ForEach(sections.indices, id: \.self) { index in
                 let blocks = sections[index]
                 if blocks[0].tableID != nil {
@@ -17,7 +25,8 @@ struct BoardMarkdown: View, Equatable {
                 }
             }
         }
-        .font(.callout)
+        .font(.system(size: 15))
+        .lineSpacing(3)
         .textSelection(.enabled)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -85,7 +94,7 @@ struct BoardMarkdown: View, Equatable {
     private func block(_ block: Block) -> some View {
         switch block.components.first?.kind {
         case .header(let level):
-            Text(block.text).font(level == 1 ? .title3.weight(.semibold) : .headline)
+            Text(block.text).font(.system(size: level == 1 ? 17 : 15, weight: .semibold))
         case .codeBlock:
             ScrollView(.horizontal) {
                 Text(block.text).font(.system(.callout, design: .monospaced)).padding(8)
