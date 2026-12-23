@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.5.0] - 2026-12-23
 
 **AI Board is now AI RAM.** Your data stays, but names you may have written down elsewhere change. **Upgrading from AI Board** in the README has the steps.
 

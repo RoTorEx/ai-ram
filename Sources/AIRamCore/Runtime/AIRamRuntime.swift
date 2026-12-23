@@ -4,7 +4,7 @@ import Foundation
 import Security
 
 public enum AIRamMetadata {
-    public static let version = "0.4.1"
+    public static let version = "0.5.0"
     public static let displayName = "AI RAM"
     public static let bundleIdentifier = "com.rotorex.airam.desktop"
 }
