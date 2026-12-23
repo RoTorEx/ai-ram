@@ -20,27 +20,27 @@ jobs:
           config_version="$(awk -F'=' '/^APP_VERSION/{gsub(/^[ \t]+|[ \t]+$/, "", $2); print $2}' Config/AppIdentity.xcconfig)"
           test "$config_version" = "$version"
           make check
-          dist="$RUNNER_TEMP/ai-board-release"
+          dist="$RUNNER_TEMP/ai-ram-release"
           mkdir -p "$dist"
           OUT_DIR="$dist" VERSION="$version" ./scripts/bundle-app.sh
-          archive="AI-Board-$GITHUB_REF_NAME-macos-aarch64.zip"
-          ditto -c -k --sequesterRsrc --keepParent "$dist/AI Board.app" "$dist/$archive"
+          archive="AI-RAM-$GITHUB_REF_NAME-macos-aarch64.zip"
+          ditto -c -k --sequesterRsrc --keepParent "$dist/AI RAM.app" "$dist/$archive"
           (cd "$dist" && shasum -a 256 "$archive" > "$archive.sha256")
-          rm -rf "$dist/AI Board.app"
-          smoke="$RUNNER_TEMP/ai-board-smoke"
+          rm -rf "$dist/AI RAM.app"
+          smoke="$RUNNER_TEMP/ai-ram-smoke"
           mkdir -p "$smoke"
           ditto -x -k "$dist/$archive" "$smoke"
-          app="$smoke/AI Board.app"
-          test -x "$app/Contents/MacOS/AI Board"
-          test -x "$app/Contents/MacOS/ai-board"
+          app="$smoke/AI RAM.app"
+          test -x "$app/Contents/MacOS/AI RAM"
+          test -x "$app/Contents/MacOS/ai-ram"
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")" = "$version"
-          test "$("$app/Contents/MacOS/ai-board" --version)" = "ai-board $version"
+          test "$("$app/Contents/MacOS/ai-ram" --version)" = "ai-ram $version"
           plutil -lint "$app/Contents/Info.plist"
           codesign --verify --deep --strict "$app"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: ai-board-release
-          path: ${{ runner.temp }}/ai-board-release/*
+          name: ai-ram-release
+          path: ${{ runner.temp }}/ai-ram-release/*
           if-no-files-found: error
 
   publish:
@@ -51,7 +51,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
-          name: ai-board-release
+          name: ai-ram-release
           path: release-assets
       - name: Publish and verify the release
         env:
@@ -78,7 +78,7 @@ jobs:
               ;;
             *) expected_latest=$GITHUB_REF_NAME ;;
           esac
-          archive="AI-Board-$GITHUB_REF_NAME-macos-aarch64.zip"
+          archive="AI-RAM-$GITHUB_REF_NAME-macos-aarch64.zip"
           assets=("$archive" "$archive.sha256")
           (cd release-assets && shasum -a 256 -c "$archive.sha256")
           gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes "${flags[@]}" \

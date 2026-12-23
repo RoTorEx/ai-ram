@@ -19,6 +19,6 @@ jobs:
         run: swift --version
       - name: Run build and tests
         run: make check
-      - name: Build AI Board.app bundle
+      - name: Build AI RAM.app bundle
         run: make app
 

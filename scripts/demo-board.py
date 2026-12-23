@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Open the built app on a made-up board in a temporary folder. The boards in ~/.ai-board are never touched.
+"""Open the built app on a made-up board in a temporary folder. The boards in ~/.ai-ram are never touched.
 
     make app && scripts/demo-board.py            # the tasks of the design sketch
     scripts/demo-board.py --tasks 200 --projects 12
@@ -34,7 +34,7 @@ def generated(count, projects):
 
 
 def seed(cli, home, tasks, projects):
-    environment = {**os.environ, "AI_BOARD_HOME": str(home), "AI_BOARD_DB": str(home / "board.db")}
+    environment = {**os.environ, "AI_RAM_HOME": str(home), "AI_RAM_DB": str(home / "board.db")}
     def board(*arguments):
         return json.loads(subprocess.run([cli, "task", *arguments], env=environment, check=True, capture_output=True, text=True).stdout)
     for name in projects:
@@ -75,19 +75,19 @@ def seed(cli, home, tasks, projects):
 
 def main():
     arguments = options()
-    built = ROOT / "dist" / "AI Board.app"
+    built = ROOT / "dist" / "AI RAM.app"
     if not built.exists():
         sys.exit("Build the app first: make app")
-    home = arguments.home or Path(tempfile.mkdtemp(prefix="ai-board-demo-"))
+    home = arguments.home or Path(tempfile.mkdtemp(prefix="ai-ram-demo-"))
     home.mkdir(parents=True, exist_ok=True)
     if (home / "board.db").exists():
         sys.exit(f"{home} already has a board. Choose an empty folder.")
     # Another name and identifier keep the installed app, its settings and its window out of this.
-    app = home / "AI Board Demo.app"
+    app = home / "AI RAM Demo.app"
     shutil.copytree(built, app, symlinks=True)
     info = app / "Contents" / "Info.plist"
     values = plistlib.loads(info.read_bytes())
-    values.update(CFBundleIdentifier="com.rotorex.aiboard.demo", CFBundleName="AI Board Demo", CFBundleDisplayName="AI Board Demo")
+    values.update(CFBundleIdentifier="com.rotorex.airam.demo", CFBundleName="AI RAM Demo", CFBundleDisplayName="AI RAM Demo")
     info.write_bytes(plistlib.dumps(values))
     subprocess.run(["codesign", "--force", "--deep", "--sign", "-", app], check=True, capture_output=True)
 
@@ -97,11 +97,11 @@ def main():
     else:
         tasks = list(generated(arguments.tasks, arguments.projects))
         projects = [f"project-{i + 1}" for i in range(arguments.projects)] if arguments.tasks else []
-    seed(app / "Contents" / "MacOS" / "ai-board", home, tasks, projects)
+    seed(app / "Contents" / "MacOS" / "ai-ram", home, tasks, projects)
     print(f"Board: {home / 'board.db'}")
-    print(f"An agent's side: AI_BOARD_HOME='{home}' '{app}/Contents/MacOS/ai-board' task list")
+    print(f"An agent's side: AI_RAM_HOME='{home}' '{app}/Contents/MacOS/ai-ram' task list")
     if not arguments.no_open:
-        subprocess.run(["open", "-n", *(["-g"] if arguments.background else []), "--env", f"AI_BOARD_HOME={home}", app, "--args", "--db", home / "board.db", *(["--background"] if arguments.background else []), *arguments.app_arguments], check=True)
+        subprocess.run(["open", "-n", *(["-g"] if arguments.background else []), "--env", f"AI_RAM_HOME={home}", app, "--args", "--db", home / "board.db", *(["--background"] if arguments.background else []), *arguments.app_arguments], check=True)
 
 
 main()

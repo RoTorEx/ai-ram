@@ -18,12 +18,12 @@ app:
 
 install-local: app
 	mkdir -p "$(INSTALL_DIR)" "$$HOME/.local/bin"
-	rm -rf "$(INSTALL_DIR)/AI Board.app"
-	ditto "dist/AI Board.app" "$(INSTALL_DIR)/AI Board.app"
-	codesign --verify --deep --strict "$(INSTALL_DIR)/AI Board.app"
-	ln -sf "$(INSTALL_DIR)/AI Board.app/Contents/MacOS/ai-board" "$$HOME/.local/bin/ai-board"
-	@echo "Installed $(INSTALL_DIR)/AI Board.app"
-	@echo "Linked CLI: $$HOME/.local/bin/ai-board -> $(INSTALL_DIR)/AI Board.app/Contents/MacOS/ai-board"
+	rm -rf "$(INSTALL_DIR)/AI RAM.app"
+	ditto "dist/AI RAM.app" "$(INSTALL_DIR)/AI RAM.app"
+	codesign --verify --deep --strict "$(INSTALL_DIR)/AI RAM.app"
+	ln -sf "$(INSTALL_DIR)/AI RAM.app/Contents/MacOS/ai-ram" "$$HOME/.local/bin/ai-ram"
+	@echo "Installed $(INSTALL_DIR)/AI RAM.app"
+	@echo "Linked CLI: $$HOME/.local/bin/ai-ram -> $(INSTALL_DIR)/AI RAM.app/Contents/MacOS/ai-ram"
 
 reinstall: check install-local
 

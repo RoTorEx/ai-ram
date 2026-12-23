@@ -5,20 +5,20 @@
     <key>CFBundleDevelopmentRegion</key>
     <string>en</string>
     <key>CFBundleDisplayName</key>
-    <string>AI Board</string>
+    <string>AI RAM</string>
     <key>CFBundleExecutable</key>
-    <string>AI Board</string>
+    <string>AI RAM</string>
     <key>CFBundleIdentifier</key>
     <string>__BUNDLE_ID__</string>
     <key>CFBundleIconFile</key>
     <string>AppIcon</string>
     <key>CFBundleName</key>
-    <string>AI Board</string>
+    <string>AI RAM</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
     <string>__VERSION__</string>
-    <key>AIBoardReleaseVersion</key>
+    <key>AIRamReleaseVersion</key>
     <string>__VERSION__</string>
     <key>CFBundleVersion</key>
     <string>__BUILD__</string>

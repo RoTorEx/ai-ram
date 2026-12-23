@@ -2,19 +2,19 @@
 import PackageDescription
 
 let package = Package(
-    name: "AIBoard",
+    name: "AIRam",
     platforms: [
         .macOS(.v13)
     ],
     products: [
-        .library(name: "AIBoardCore", targets: ["AIBoardCore"]),
-        .executable(name: "AIBoardApp", targets: ["AIBoardApp"]),
-        .executable(name: "ai-board", targets: ["AIBoardCLI"])
+        .library(name: "AIRamCore", targets: ["AIRamCore"]),
+        .executable(name: "AIRamApp", targets: ["AIRamApp"]),
+        .executable(name: "ai-ram", targets: ["AIRamCLI"])
     ],
     dependencies: [],
     targets: [
         .target(
-            name: "AIBoardCore",
+            name: "AIRamCore",
             dependencies: [],
             swiftSettings: [
                 .swiftLanguageMode(.v6)
@@ -25,8 +25,8 @@ let package = Package(
             ]
         ),
         .executableTarget(
-            name: "AIBoardApp",
-            dependencies: ["AIBoardCore"],
+            name: "AIRamApp",
+            dependencies: ["AIRamCore"],
             swiftSettings: [
                 .swiftLanguageMode(.v6)
             ],
@@ -37,15 +37,15 @@ let package = Package(
             ]
         ),
         .executableTarget(
-            name: "AIBoardCLI",
-            dependencies: ["AIBoardCore"],
+            name: "AIRamCLI",
+            dependencies: ["AIRamCore"],
             swiftSettings: [
                 .swiftLanguageMode(.v6)
             ]
         ),
         .testTarget(
-            name: "AIBoardCoreTests",
-            dependencies: ["AIBoardCore"],
+            name: "AIRamCoreTests",
+            dependencies: ["AIRamCore"],
             swiftSettings: [
                 .swiftLanguageMode(.v6)
             ]

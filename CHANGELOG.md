@@ -2,13 +2,15 @@
 
 ## [Unreleased]
 
+- **AI Board is now AI RAM.** The app, the command and the MCP server are called `AI RAM.app` and `ai-ram`, the settings are `AI_RAM_HOME`, `AI_RAM_DB`, `AI_RAM_TACTICAL_DB` and `AI_RAM_ACTOR`, and the MCP tools are `ram`, `ram_session`, `ram_tasks`, `ram_worker` and `ram_tactical`. Settings under the old names are still read.
+- `ai-ram move-home` turns `~/.ai-board` into `~/.ai-ram` in one step while other programs keep working. See **Upgrading from AI Board** in the README.
 - The window is now one list of tasks. A task opens beside it with what was asked, what came of it and the log. Streams, sessions and live thoughts stay available from the CLI and MCP.
 - Add to a task at any time. An addition has its own number, such as `O-15.2`, and an agent can take it on its own. The description never changes.
 - Filter the list by project, by status and by additions nobody has taken.
 - Search titles, keys, descriptions and additions with `⌘F`.
 - Hide tasks, one or many at once, with Undo. A hidden task stays in the database with its additions and log, and **Hidden tasks** in the filter brings it back. The window no longer deletes tasks.
 - The app comes to the front when it is opened, also from a script, and the first click in its window already works.
-- `ai-board task` and the MCP tool `board` list, create, take, report and finish tasks without binding a session. Existing commands and the four existing MCP tools are unchanged.
+- `ai-ram task` and the MCP tool `ram` list, create, take, report and finish tasks without binding a session. Existing commands and the four existing MCP tools are unchanged.
 - Tasks without a repository have their own project, **No repository**.
 - A board made by an older version has to be updated once before the window can change it. The update only adds, and older versions keep working on the same file.
 
