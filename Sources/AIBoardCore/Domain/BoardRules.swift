@@ -123,6 +123,14 @@ public enum BoardRules {
         }
     }
 
+    /// The statuses the person can choose now. The one the task has is always among them.
+    public static func choices(unfinished: Int, current: BoardStatus?) -> [BoardStatus] {
+        BoardStatus.allCases.filter { status in
+            guard let current, status != current else { return true }
+            return (try? checkMove(key: "", from: current, to: status, by: .person, unfinished: unfinished)) != nil
+        }
+    }
+
     /// A task that nobody works on cannot keep an addition in somebody's hands.
     public static func releasesAdditions(movingTo status: BoardStatus) -> Bool {
         status == .toDo || status == .draft

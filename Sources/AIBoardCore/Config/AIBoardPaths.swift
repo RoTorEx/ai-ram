@@ -72,6 +72,9 @@ public struct AIBoardPaths: Sendable, Equatable {
         URL(fileURLWithPath: (rawPath as NSString).expandingTildeInPath).standardizedFileURL
     }
 
+    /// The window opens behind the others and does not take the keyboard.
+    public static func opensInBackground(_ arguments: [String] = CommandLine.arguments) -> Bool { arguments.contains("--background") }
+
     public static func explicitTasksDBFromArguments(_ arguments: [String] = CommandLine.arguments) -> URL? {
         if let idx = arguments.firstIndex(of: "--db"), idx + 1 < arguments.count {
             return standardize(arguments[idx + 1])

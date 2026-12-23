@@ -21,8 +21,10 @@ struct BoardWriter: View {
                 .clipShape(RoundedRectangle(cornerRadius: 7))
                 .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(Ink.accent, lineWidth: 1.5))
             HStack(spacing: 12) {
-                Button("Save") { save(text) }.buttonStyle(SolidButton())
-                Button("Cancel", action: cancel).buttonStyle(.plain).foregroundStyle(Ink.muted)
+                if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    Button("Save") { save(text) }.buttonStyle(SolidButton())
+                }
+                Button("Cancel", action: cancel).buttonStyle(.plain).foregroundStyle(Ink.muted).frame(height: 28)
             }
         }
     }

@@ -7,6 +7,7 @@
 - Filter the list by project, by status and by additions nobody has taken.
 - Search titles, keys, descriptions and additions with `⌘F`.
 - Hide tasks, one or many at once, with Undo. A hidden task stays in the database with its additions and log, and **Hidden tasks** in the filter brings it back. The window no longer deletes tasks.
+- The app comes to the front when it is opened, also from a script, and the first click in its window already works.
 - `ai-board task` and the MCP tool `board` list, create, take, report and finish tasks without binding a session. Existing commands and the four existing MCP tools are unchanged.
 - Tasks without a repository have their own project, **No repository**.
 - A board made by an older version has to be updated once before the window can change it. The update only adds, and older versions keep working on the same file.

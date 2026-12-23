@@ -17,6 +17,7 @@ struct AIBoardApp: App {
                 CommandGroup(replacing: .textEditing) {
                     Button("Search") { delegate.showWindow(); delegate.model.beginSearch() }.keyboardShortcut("f")
                 }
+                CommandGroup(replacing: .help) {}
             }
     }
 }
@@ -34,9 +35,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var board: BoardWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        // Opening the app brings it to the front anyway. Opened in the background, it stays there.
-        showWindow(activate: false)
+        // macOS does not always activate an app that another program opened. Without this the window shows,
+        // but its controls look inactive and shortcuts go to the app in front.
+        showWindow(activate: !AIBoardPaths.opensInBackground())
+        hideUnusedMenus()
+        NotificationCenter.default.addObserver(self, selector: #selector(hideUnusedMenus), name: NSMenu.didBeginTrackingNotification, object: nil)
         BoardNotifier.shared.prepare(enabled: !model.hasExplicitDatabase)
+    }
+
+    func applicationDidBecomeActive(_ notification: Notification) {
+        hideUnusedMenus()
+        if NSApp.keyWindow == nil, let board, board.isVisible { board.makeKeyAndOrderFront(nil) }
+    }
+
+    /// The system adds menus with nothing in them for this app: full screen, writing tools and form filling.
+    @objc private func hideUnusedMenus() {
+        for menu in NSApp.mainMenu?.items ?? [] {
+            if ["View", "Help"].contains(menu.title) { menu.isHidden = true }
+            if menu.title == "Edit" { menu.submenu?.items.filter(\.hasSubmenu).forEach { $0.isHidden = true } }
+        }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
@@ -47,11 +64,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func showWindow(activate: Bool = true) {
         if board == nil { board = BoardWindow(model: model) }
         let opening = board?.isVisible == false
-        board?.makeKeyAndOrderFront(nil)
+        if board?.isMiniaturized == true { board?.deminiaturize(nil) }
+        if activate {
+            NSApp.activate(ignoringOtherApps: true)
+            board?.makeKeyAndOrderFront(nil)
+            board?.orderFrontRegardless()
+        } else {
+            board?.orderBack(nil)
+        }
         // With keyboard navigation on, the first button would open with a ring around it.
         if opening { DispatchQueue.main.async { self.board?.makeFirstResponder(nil) } }
-        if activate { NSApp.activate(ignoringOtherApps: true) }
     }
+}
+
+/// The first click in a window behind another app already does what it points at.
+private final class BoardHost: NSHostingView<BoardRoot> {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
 /// A list of 320 points. An open task makes the window 740 points wide, to the right when there is room.
@@ -77,7 +105,7 @@ final class BoardWindow: NSWindow {
         collectionBehavior = [.fullScreenNone, .moveToActiveSpace]
         isReleasedWhenClosed = false
         tabbingMode = .disallowed
-        let host = NSHostingView(rootView: BoardRoot(model: model))
+        let host = BoardHost(rootView: BoardRoot(model: model))
         host.sizingOptions = []
         contentView = host
         center()

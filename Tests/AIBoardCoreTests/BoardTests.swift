@@ -120,6 +120,28 @@ final class BoardTests: XCTestCase {
         XCTAssertFalse(try store.boardDetail(key).log.contains { $0.text == "Ready" }, "a refused report leaves nothing behind")
     }
 
+    func testThePersonIsOfferedOnlyStatusesThatWork() throws {
+        for current in BoardStatus.allCases {
+            XCTAssertEqual(BoardRules.choices(unfinished: 0, current: current), BoardStatus.allCases)
+            let key = try task("From \(current)", current)
+            let id = try store.boardDetail(key).task.id
+            let db = try store.connect()
+            try db.run("INSERT INTO task_additions(task_id, number, body) VALUES (?,1,'Open')", [.text(id)])
+            let offered = BoardRules.choices(unfinished: 1, current: current)
+            XCTAssertTrue(offered.contains(current))
+            for status in BoardStatus.allCases where status != current {
+                let works = (try? store.moveBoardTask(key, to: status, by: .person, actor: .person)) != nil
+                XCTAssertEqual(works, offered.contains(status), "\(current) to \(status)")
+                try db.run("UPDATE tasks SET status=? WHERE id=?", [.text(current.databaseValue), .text(id)])
+            }
+        }
+    }
+
+    func testOnlyAnExplicitFlagOpensTheAppBehindOthers() {
+        XCTAssertFalse(AIBoardPaths.opensInBackground(["AI Board", "--db", "/tmp/board.db"]))
+        XCTAssertTrue(AIBoardPaths.opensInBackground(["AI Board", "--db", "/tmp/board.db", "--background"]))
+    }
+
     func testAnAgentCannotSignAsThePerson() throws {
         XCTAssertEqual(try BoardActor.current(explicit: "User", environment: [:]).label, "agent")
         XCTAssertEqual(try BoardActor.current(explicit: "you/1", environment: [:]).label, "agent")

@@ -101,7 +101,7 @@ def main():
     print(f"Board: {home / 'board.db'}")
     print(f"An agent's side: AI_BOARD_HOME='{home}' '{app}/Contents/MacOS/ai-board' task list")
     if not arguments.no_open:
-        subprocess.run(["open", "-n", *(["-g"] if arguments.background else []), "--env", f"AI_BOARD_HOME={home}", app, "--args", "--db", home / "board.db", *arguments.app_arguments], check=True)
+        subprocess.run(["open", "-n", *(["-g"] if arguments.background else []), "--env", f"AI_BOARD_HOME={home}", app, "--args", "--db", home / "board.db", *(["--background"] if arguments.background else []), *arguments.app_arguments], check=True)
 
 
 main()

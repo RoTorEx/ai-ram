@@ -104,7 +104,7 @@ struct BoardSettings: View {
                     }
                 }
                 .controlSize(.small)
-                if hasLegacyToolbeltDB {
+                if hasLegacyToolbeltDB && !model.hasExplicitDatabase {
                     Button("Import ~/.toolbelt DBs") { importLegacy() }
                         .controlSize(.small)
                         .disabled(working)
@@ -115,44 +115,47 @@ struct BoardSettings: View {
                 Text(importMessage).font(.caption).foregroundStyle(.secondary)
             }
 
-            Divider()
+            // A window opened on its own database is a trial. Linking from it would redirect the command everybody uses.
+            if !model.hasExplicitDatabase {
+                Divider()
 
-            VStack(alignment: .leading, spacing: 6) {
-                HStack {
-                    Text("Bundled CLI & MCP").font(.headline)
-                    Spacer()
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text("Bundled CLI & MCP").font(.headline)
+                        Spacer()
+                        if let cli = model.cliStatus {
+                            Text(cli.isLinked ? "Linked" : "Not Linked")
+                                .font(.caption2.weight(.semibold))
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background((cli.isLinked ? Color.green : Color.orange).opacity(0.16), in: Capsule())
+                                .foregroundStyle(cli.isLinked ? .green : .orange)
+                        }
+                    }
                     if let cli = model.cliStatus {
-                        Text(cli.isLinked ? "Linked" : "Not Linked")
-                            .font(.caption2.weight(.semibold))
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background((cli.isLinked ? Color.green : Color.orange).opacity(0.16), in: Capsule())
-                            .foregroundStyle(cli.isLinked ? .green : .orange)
+                        Text(cli.displayLinkPath)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .textSelection(.enabled)
+                        Text("Native Swift CLI bundled inside AI Board.app (v\(cli.appVersion))")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                        Button(cli.isLinked ? "Re-link ~/.local/bin/ai-board" : "Link ~/.local/bin/ai-board") {
+                            linkCLI()
+                        }
+                        .controlSize(.small)
+                        .disabled(working || cli.bundledPath == nil)
                     }
-                }
-                if let cli = model.cliStatus {
-                    Text(cli.displayLinkPath)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .textSelection(.enabled)
-                    Text("Native Swift CLI bundled inside AI Board.app (v\(cli.appVersion))")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                    Button(cli.isLinked ? "Re-link ~/.local/bin/ai-board" : "Link ~/.local/bin/ai-board") {
-                        linkCLI()
+                    if let cliMessage {
+                        Text(cliMessage).font(.caption).foregroundStyle(.secondary)
                     }
-                    .controlSize(.small)
-                    .disabled(working || cli.bundledPath == nil)
-                }
-                if let cliMessage {
-                    Text(cliMessage).font(.caption).foregroundStyle(.secondary)
                 }
             }
 
             Divider()
 
             HStack {
-                Text("Home: ~/.ai-board")
+                Text("Home: \((AIBoardPaths().home.path as NSString).abbreviatingWithTildeInPath)").lineLimit(1).truncationMode(.middle)
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                 Spacer()

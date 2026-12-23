@@ -31,7 +31,8 @@ struct BoardRoot: View {
         .background { Button("") { model.escape() }.keyboardShortcut(.cancelAction).opacity(0).accessibilityHidden(true) }
         .ignoresSafeArea()
         .alert("That did not work", isPresented: Binding(get: { model.actionError != nil }, set: { if !$0 { model.actionError = nil } })) {
-            Button("OK") {}
+            if !model.contents.isCurrent { Button("Update this board") { model.upgrade() } }
+            Button("OK", role: .cancel) {}
         } message: { Text(model.actionError ?? "") }
     }
 }
@@ -394,12 +395,14 @@ struct BoardMenuPanel: View {
         case .status where model.detail?.task.isHidden == true:
             hide(false)
         case .status:
-            ForEach(BoardStatus.allCases, id: \.self) { status in
-                let held = (status == .inReview || status == .done) && (model.detail?.unfinished ?? 0) > 0
+            let unfinished = model.detail?.unfinished ?? 0
+            ForEach(BoardRules.choices(unfinished: unfinished, current: model.detail?.task.status), id: \.self) { status in
                 item(status.label, on: model.detail?.task.status == status) { StatusSymbol(status: status) } action: { model.move(to: status) }
-                    .disabled(held)
-                    .opacity(held ? 0.4 : 1)
-                    .help(held ? "An addition is not finished" : "")
+            }
+            if unfinished > 0 {
+                Text("Review and done come after \(unfinished == 1 ? "the open addition is" : "the \(unfinished) open additions are") finished.")
+                    .font(.system(size: 12)).foregroundStyle(Ink.muted).fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 9).padding(.vertical, 6)
             }
             divider
             hide(true)
