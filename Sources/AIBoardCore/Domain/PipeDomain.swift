@@ -168,6 +168,18 @@ public enum TaskPrefix {
         return letters.isEmpty ? "T" : String(letters).uppercased().precomposedStringWithCanonicalMapping
     }
 
+    /// The suggestion, or a longer one when another project already uses it, so that `O-15` names one task on the board.
+    static func unused(for name: String, taken: Set<String>) -> String {
+        let first = suggested(for: name)
+        guard taken.contains(first) else { return first }
+        let letters = String(name.filter { $0.isLetter }).uppercased().precomposedStringWithCanonicalMapping
+        for length in 2...max(2, letters.count) {
+            let longer = String(letters.prefix(length))
+            if longer.count == length, !taken.contains(longer) { return longer }
+        }
+        return (2...).lazy.map { "\(first)\($0)" }.first { !taken.contains($0) }!
+    }
+
     public static func normalized(_ raw: String) throws -> String {
         let value = raw.trimmingCharacters(in: .whitespacesAndNewlines).uppercased().precomposedStringWithCanonicalMapping
         guard value.first?.isLetter == true, value.allSatisfy({ $0.isLetter || $0.isNumber }) else {

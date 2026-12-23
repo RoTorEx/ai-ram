@@ -20,7 +20,7 @@ struct AIBoardCLI {
     // MARK: - Top-level Parsing
 
     private static let knownCommands: Set<String> = [
-        "version", "mcp", "import-legacy", "agent", "stream", "pipe",
+        "version", "mcp", "import-legacy", "agent", "stream", "pipe", "task",
         "list", "business", "show", "next", "log", "add", "set", "done", "archive", "render", "help"
     ]
 
@@ -121,6 +121,8 @@ struct AIBoardCLI {
             try handleAgent(subArgs, paths: paths)
         case "stream", "pipe":
             try handleStream(subArgs, paths: paths)
+        case "task":
+            try handleTask(subArgs, paths: paths, actor: actorOpt)
         default:
             try handleTactical(command: command, args: subArgs, paths: paths, actor: actor)
         }
@@ -131,7 +133,7 @@ struct AIBoardCLI {
         var tDB = tacticalDBOpt.map(AIBoardPaths.standardize)
         if let dbOpt {
             let url = AIBoardPaths.standardize(dbOpt)
-            if command == "stream" || command == "pipe" || command == "agent" {
+            if ["stream", "pipe", "agent", "task"].contains(command) {
                 if bDB == nil { bDB = url }
             } else if command == "mcp" {
                 if url.lastPathComponent == "tactical.db" {
@@ -708,6 +710,46 @@ struct AIBoardCLI {
         }
     }
 
+    // MARK: - task subcommands (the board in the window; no session binding)
+
+    private static func handleTask(_ args: [String], paths: AIBoardPaths, actor: String?) throws {
+        guard let action = args.first, action != "help", action != "-h", action != "--help" else {
+            print(BoardCommand.usage)
+            return
+        }
+        let f = try parseFlags(
+            Array(args.dropFirst()),
+            valueFlags: ["-p", "--project", "--status", "--text", "--file", "--repo", "--as", "--limit"],
+            boolFlags: ["--waiting", "--done"]
+        )
+        let project = f.values["-p"] ?? f.values["--project"]
+        var command = BoardCommand(store: PipeStore(paths: paths))
+        command.project = project
+        command.status = f.values["--status"]
+        command.waiting = f.bools.contains("--waiting")
+        command.done = f.bools.contains("--done")
+        command.repository = f.values["--repo"]
+        command.actor = f.values["--as"] ?? actor
+        command.limit = try intFlag(f.values["--limit"], default: command.limit, name: "--limit")
+        var words = f.positionals
+        switch action {
+        case "add": command.title = words.isEmpty ? nil : words.removeFirst()
+        case "project": command.project = words.isEmpty ? project : words.removeFirst()
+        case "status":
+            command.task = words.isEmpty ? nil : words.removeFirst()
+            if !words.isEmpty { command.status = words.removeFirst() }
+        case "show", "take", "report", "amend": command.task = words.isEmpty ? nil : words.removeFirst()
+        default: break
+        }
+        if f.values["--text"] != nil || f.values["--file"] != nil {
+            command.text = try readBody(values: f.values)
+        } else if ["report", "amend"].contains(action), !words.isEmpty {
+            command.text = words.removeFirst()
+        }
+        guard words.isEmpty else { throw BoardError(message: "unexpected '\(words[0])'. Put a text with spaces in quotes.") }
+        emitJSON(try command.run(action))
+    }
+
     // MARK: - Tactical Board Subcommands
 
     private static func handleTactical(command: String, args: [String], paths: AIBoardPaths, actor: String) throws {
@@ -892,7 +934,8 @@ struct AIBoardCLI {
         Home: ~/.ai-board/ (board.db + tactical.db; override with AI_BOARD_HOME, --db, --board-db, --tactical-db)
 
         Usage:
-          ai-board mcp                                   Run the built-in stdio MCP server (4 compact tools)
+          ai-board task list|add|show|take|report|...    The task list in the window; "ai-board task" explains it
+          ai-board mcp                                   Run the built-in stdio MCP server (5 compact tools)
           ai-board agent bind --target UUID [--role ...] Bind to any Project or Stream UUIDv7
           ai-board agent claim SESSION NUMBER          Claim exactly one To Do in the bound stream
           ai-board agent status|take|resume|report ...   Operate a bound worker session

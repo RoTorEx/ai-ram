@@ -17,6 +17,7 @@ public final class PipeStore: @unchecked Sendable {
             name TEXT NOT NULL,
             scope TEXT NOT NULL,
             task_prefix TEXT,
+            repo_path TEXT,
             created_at TEXT NOT NULL
         )
         """,
@@ -123,7 +124,7 @@ public final class PipeStore: @unchecked Sendable {
             PRIMARY KEY(scope_id, request)
         )
         """
-    ]
+    ] + boardSchema
 
     public let paths: AIBoardPaths
 
@@ -159,7 +160,7 @@ public final class PipeStore: @unchecked Sendable {
 
     // Keep older boards readable through query-only connections. Extend them only
     // inside the write transaction that first saves a prefix or creates a task.
-    private func prepareTaskKeys(_ db: SQLiteConnection) throws {
+    func prepareTaskKeys(_ db: SQLiteConnection) throws {
         if try !db.tableColumns("projects").contains("task_prefix") {
             try db.execute("ALTER TABLE projects ADD COLUMN task_prefix TEXT")
         }
@@ -173,7 +174,7 @@ public final class PipeStore: @unchecked Sendable {
         return "id, hop_key, name, scope, \(prefix)"
     }
 
-    private func taskKeyColumn(_ db: SQLiteConnection) throws -> String {
+    func taskKeyColumn(_ db: SQLiteConnection) throws -> String {
         try db.tableColumns("tasks").contains("task_key") ? "task_key" : "NULL"
     }
 

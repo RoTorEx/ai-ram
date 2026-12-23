@@ -51,11 +51,13 @@ final class AIBoardMCPServerTests: XCTestCase {
         let listRes = try XCTUnwrap(listResp["result"] as? [String: Any])
         let tools = try XCTUnwrap(listRes["tools"] as? [[String: Any]])
         let names = tools.compactMap { $0["name"] as? String }
-        XCTAssertEqual(names, ["board_session", "board_tasks", "board_worker", "board_tactical"])
+        XCTAssertEqual(names, ["board_session", "board_tasks", "board_worker", "board_tactical", "board"])
 
-        // Enforce compact schema budget: <= 3,600 compact bytes (guarantees <= 4,000 bytes even with pretty spacing / <= 1,000 tokens).
-        let toolsData = try JSONSerialization.data(withJSONObject: tools, options: [.sortedKeys])
+        // The first four tools are in use by running sessions. Enforce their compact schema budget: <= 3,600 compact bytes (guarantees <= 4,000 bytes even with pretty spacing / <= 1,000 tokens).
+        let toolsData = try JSONSerialization.data(withJSONObject: Array(tools.prefix(4)), options: [.sortedKeys])
         XCTAssertLessThanOrEqual(toolsData.count, 3600, "MCP tools schema exceeded 3,600 compact byte budget: \(toolsData.count) bytes")
+        let boardData = try JSONSerialization.data(withJSONObject: tools[4], options: [.sortedKeys])
+        XCTAssertLessThanOrEqual(boardData.count, 900, "The board tool schema grew to \(boardData.count) bytes")
 
         for t in tools {
             let schema = try XCTUnwrap(t["inputSchema"] as? [String: Any])

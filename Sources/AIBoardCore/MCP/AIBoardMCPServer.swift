@@ -121,6 +121,20 @@ public final class AIBoardMCPServer: @unchecked Sendable {
     private func callTool(name: String, arguments: [String: Any]) throws -> Any {
         let action = try reqString(arguments, "action")
         switch name {
+        case "board":
+            guard BoardCommand.actions.contains(action) else { throw BoardError(message: "unsupported board action '\(action)'") }
+            var command = BoardCommand(store: pipeStore)
+            command.project = try optString(arguments, "project")
+            command.status = try optString(arguments, "status")
+            command.waiting = try optBool(arguments, "waiting", default: false)
+            command.task = arguments["task"] == nil ? nil : try reqTaskRef(arguments, "task")
+            command.title = try optString(arguments, "title")
+            command.text = try optString(arguments, "text")
+            command.done = try optBool(arguments, "done", default: false)
+            command.repository = try optString(arguments, "repo")
+            command.actor = try optString(arguments, "as")
+            command.limit = try optInt(arguments, "limit", default: command.limit)
+            return try command.run(action)
         case "board_session":
             return try handleSessionTool(action: action, arguments: arguments)
         case "board_tasks":
@@ -659,7 +673,7 @@ public final class AIBoardMCPServer: @unchecked Sendable {
         return text
     }
 
-    // MARK: - Compact Tool Schema Catalog (4 Action-Dispatched Tools, <= 3,600 compact bytes)
+    // MARK: - Compact Tool Schema Catalog (Action-Dispatched Tools; the first four stay <= 3,600 compact bytes)
 
     private static let toolSchemasByName: [String: Set<String>] = {
         var map: [String: Set<String>] = [:]
@@ -733,6 +747,17 @@ public final class AIBoardMCPServer: @unchecked Sendable {
                     "evidence": sa, "next": sa,
                     "all": b, "clear_evidence": b, "clear_next": b, "verified": b,
                     "milestones": s, "before": s, "actor": s
+                ],
+                required: ["action"],
+                readOnly: false, destructive: false, idempotent: false
+            ),
+            tool(
+                name: "board",
+                description: "Local task list, no binding. task=O-15, addition=O-15.2. Finish with report done=true.",
+                properties: [
+                    "action": ["type": "string", "enum": BoardCommand.actions],
+                    "project": s, "task": s, "title": s, "text": s, "done": b, "waiting": b, "repo": s, "as": s, "limit": i,
+                    "status": ["type": "string", "enum": BoardStatus.allCases.map(\.rawValue)]
                 ],
                 required: ["action"],
                 readOnly: false, destructive: false, idempotent: false
