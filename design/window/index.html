@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Overview · AI Board</title>
+<link rel="stylesheet" href="assets/board.css">
+</head>
+<body data-page="index">
+<main>
+<div class="intro"><h1>Five ways to rebuild AI Board</h1><p>A local list of small tasks that any agent can add to, take from and report on. All five show the same made-up tasks, and all five work: click a row, add a task, run the agent's commands.</p></div>
+<ul class="g">
+<li><a href="01-list.html"><img src="previews/01-list.webp" alt="1. List sketch"><h2>1. List<span>Recommended</span></h2><p>Every small task on this Mac in one list. Click a row and it opens in place.</p></a></li>
+<li><a href="02-breakdown.html"><img src="previews/02-breakdown.webp" alt="2. Breakdown sketch"><h2>2. Breakdown</h2><p>Linear issues on the left, the tickets cut from the chosen one on the right.</p></a></li>
+<li><a href="03-lanes.html"><img src="previews/03-lanes.webp" alt="3. Lanes sketch"><h2>3. Lanes</h2><p>Free, taken and done side by side. The chosen ticket opens underneath.</p></a></li>
+<li><a href="04-journal.html"><img src="previews/04-journal.webp" alt="4. Journal sketch"><h2>4. Journal</h2><p>Agent reports lead, newest first. The queue of tasks sits on the right.</p></a></li>
+<li><a href="05-menu-bar.html"><img src="previews/05-menu-bar.webp" alt="5. Menu bar sketch"><h2>5. Menu bar</h2><p>No main window. The list hangs from an icon in the menu bar.</p></a></li>
+</ul>
+<div class="same">
+<section><h2>The same in all five: what an agent can do</h2><dl class="notes">
+<dt class="c">ai-board list</dt><dd>See free tasks, by project.</dd>
+<dt class="c">ai-board add</dt><dd>Create a task, with a Linear key if it came from one.</dd>
+<dt class="c">ai-board take 23</dt><dd>Take it. If someone already has it, the command refuses.</dd>
+<dt class="c">ai-board note 23</dt><dd>Add a report while working.</dd>
+<dt class="c">ai-board done 23</dt><dd>Close it with a final report.</dd>
+<dt class="c">ai-board drop 23</dt><dd>Put it back, saying why.</dd></dl></section>
+<section><h2>What goes away</h2><dl class="notes">
+<dt>Agent binding</dt><dd>No sessions, roles or members. The name on a taken task is plain text.</dd>
+<dt>Streams</dt><dd>A task has a project and, optionally, a Linear key.</dd>
+<dt>Seven statuses</dt><dd>Three are left: free, taken, done.</dd>
+<dt>Drafts and review</dt><dd>A task that exists can be taken.</dd>
+<dt>Worker telemetry</dt><dd>Reports are what agents write, not what is read from their logs.</dd>
+<dt>Tactical board</dt><dd>The second database goes. One list remains.</dd></dl></section>
+</div>
+</main>
+<script src="assets/board.js"></script>
+</body>
+</html>

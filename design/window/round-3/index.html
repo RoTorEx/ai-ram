@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Overview · AI Board round 3</title>
+<link rel="stylesheet" href="assets/board.css">
+</head>
+<body data-page="index">
+<main>
+<div class="intro"><h1>One narrow window, five ways</h1><p>Top: the list. Below it: the same window after a click. All tasks are made up. Open a sketch to use it.</p></div>
+<ul class="five">
+<li><a href="01-plain.html"><h2>1. Plain</h2><p>A list by status. A task is its description, with the newest log entries under it.</p><img class="lt" src="previews/01-plain-list-light.webp" alt="1. Plain sketch, list"><img class="dk" src="previews/01-plain-list-dark.webp" alt="1. Plain sketch, list"><img class="lt" src="previews/01-plain-task-light.webp" alt="1. Plain sketch, task"><img class="dk" src="previews/01-plain-task-dark.webp" alt="1. Plain sketch, task"></a></li>
+<li><a href="02-thread.html"><h2>2. Thread</h2><p>A task is a conversation. Agents report, and what you write back is an amendment.</p><img class="lt" src="previews/02-thread-list-light.webp" alt="2. Thread sketch, list"><img class="dk" src="previews/02-thread-list-dark.webp" alt="2. Thread sketch, list"><img class="lt" src="previews/02-thread-task-light.webp" alt="2. Thread sketch, task"><img class="dk" src="previews/02-thread-task-dark.webp" alt="2. Thread sketch, task"></a></li>
+<li><a href="03-unfold.html"><h2>3. Unfold</h2><p>The row grows until it fills the window. Its neighbours stay at the edges, and the log is folded by session.</p><img class="lt" src="previews/03-unfold-list-light.webp" alt="3. Unfold sketch, list"><img class="dk" src="previews/03-unfold-list-dark.webp" alt="3. Unfold sketch, list"><img class="lt" src="previews/03-unfold-task-light.webp" alt="3. Unfold sketch, task"><img class="dk" src="previews/03-unfold-task-dark.webp" alt="3. Unfold sketch, task"></a></li>
+<li><a href="04-rounds.html"><h2>4. Rounds<span>Recommended</span></h2><p>The first request is one round, every amendment is another. A finished round folds to its result.</p><img class="lt" src="previews/04-rounds-list-light.webp" alt="4. Rounds sketch, list"><img class="dk" src="previews/04-rounds-list-dark.webp" alt="4. Rounds sketch, list"><img class="lt" src="previews/04-rounds-task-light.webp" alt="4. Rounds sketch, task"><img class="dk" src="previews/04-rounds-task-dark.webp" alt="4. Rounds sketch, task"></a></li>
+<li><a href="05-one-field.html"><h2>5. One field</h2><p>One field runs the window: it finds tasks in the list and adds amendments in a task.</p><img class="lt" src="previews/05-one-field-list-light.webp" alt="5. One field sketch, list"><img class="dk" src="previews/05-one-field-list-dark.webp" alt="5. One field sketch, list"><img class="lt" src="previews/05-one-field-task-light.webp" alt="5. One field sketch, task"><img class="dk" src="previews/05-one-field-task-dark.webp" alt="5. One field sketch, task"></a></li>
+</ul>
+<div class="below two">
+<section><h2>The amendment rule</h2><ul>
+<li><b>The description never changes.</b> An amendment gets its own number: O-15.1, O-15.2.</li>
+<li><b>It is open, taken or done.</b> An open one is outlined, a done one goes quiet.</li>
+<li><b>In review or done, it sends the task back to to-do.</b> A finished task cannot have open work under it.</li>
+<li><b>In any other status, nothing moves.</b> Whoever takes the task takes its open amendments with it. If it is already in progress, its agent takes the amendment as a separate step.</li>
+<li><b>Closing the last one moves the task to in review.</b> Until then it cannot be in review or done.</li></ul></section>
+<section><h2>Who moves a task</h2><ul>
+<li><b>You:</b> draft to to-do, and in review to done. You can also set any status by hand.</li>
+<li><b>The agent:</b> to-do to in progress by taking it, and in progress to in review when the work is ready.</li>
+<li><b>Never the agent:</b> starting a draft, or calling its own work done.</li>
+<li><b>No binding.</b> The log records the agent and session from its environment, or from <code>--as codex/9f2c</code>. A name is a note, not a permission.</li></ul></section>
+</div>
+<div class="below"><h2>The same through CLI and MCP</h2><div class="tw"><table><thead><tr><th>Action</th><th>CLI</th><th>MCP, one tool: <code>board</code></th><th>Today, version 0.4.1</th></tr></thead><tbody>
+<tr><td>List and filter</td><td><code>ai-board list -p orchard --status to-do</code></td><td><code>action: list, project, status</code></td><td><code>agent tasks SESSION</code> after binding. MCP: <code>board_session status</code> with <code>include_tasks</code>. No status filter in either. Plain <code>list</code> reads the tactical board.</td></tr>
+<tr><td>Create</td><td><code>ai-board add "Title" -p orchard --file brief.md</code></td><td><code>action: add, project, title, body</code></td><td><code>stream create-task</code> or <code>agent assign</code>. MCP: <code>board_tasks assign</code>. Plain <code>add</code> writes to the tactical board.</td></tr>
+<tr><td>Read with the log</td><td><code>ai-board show O-15</code></td><td><code>action: show, task</code></td><td><code>agent task SESSION O-15</code> after binding. <span class="isnew">New.</span> No MCP call reads one task today.</td></tr>
+<tr><td>Take</td><td><code>ai-board take O-15</code></td><td><code>action: take, task</code></td><td><code>agent claim SESSION 15</code>, only for a worker bound to the stream. MCP: <code>board_session claim</code>.</td></tr>
+<tr><td>Report</td><td><code>ai-board report O-15 "Text"</code></td><td><code>action: report, task, text</code></td><td><code>agent report SESSION RECEIPT progress</code>. MCP: <code>board_tasks report</code>. The receipt goes away.</td></tr>
+<tr><td>Change status</td><td><code>ai-board status O-15 in-review</code></td><td><code>action: status, task, status</code></td><td><code>agent set-status</code>, orchestrators only. MCP: <code>board_tasks set_status</code>. Seven statuses become five.</td></tr>
+<tr><td>Add an amendment</td><td><code>ai-board amend O-15 "Text"</code></td><td><code>action: amend, task, text</code></td><td><span class="isnew">New.</span> The nearest, <code>request-changes</code>, writes the feedback into the description and refuses a task in progress.</td></tr>
+<tr><td>Take an amendment</td><td><code>ai-board take O-15.2</code></td><td><code>action: take, task: O-15.2</code></td><td><span class="isnew">New.</span> Same command, with the amendment number.</td></tr>
+<tr><td>Close an amendment</td><td><code>ai-board report O-15.2 "Text" --done</code></td><td><code>action: report, task: O-15.2, text, done</code></td><td><span class="isnew">New.</span> Same command, with the amendment number.</td></tr>
+</tbody></table></div>
+<p class="cap">A proposal on paper. The short commands <code>list</code>, <code>show</code> and <code>add</code> belong to the tactical board today and would change meaning. The other plain commands, and the single <code>board</code> tool in place of four, are new.</p></div>
+</main>
+<script src="assets/board.js"></script>
+</body>
+</html>

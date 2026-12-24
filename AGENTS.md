@@ -13,7 +13,7 @@ AI RAM is a single-package Swift 6 macOS application and bundled CLI (`AI RAM.ap
      - `MCP/AIRamMCPServer.swift` — `ram` plus the compact 4-tool (`<= 3,600` compact bytes) zero-dependency stdio JSON-RPC 2.0 MCP server
    - Native desktop app (`Sources/AIRamApp/`): calls `AIRamCore` directly in-process.
    - Bundled CLI (`Sources/AIRamCLI/main.swift`): shipped at `AI RAM.app/Contents/MacOS/ai-ram` and symlinked at `~/.local/bin/ai-ram`.
-   - Architecture truth: [BUSINESS.md](BUSINESS.md), quick start: [docs/agent-pipes-quickstart.md](docs/agent-pipes-quickstart.md).
+   - Architecture truth: [BUSINESS.md](BUSINESS.md), quick start: [docs/agent-pipes-quickstart.md](docs/agent-pipes-quickstart.md), window boards: [design/README.md](design/README.md).
 2. **Terminal & Quick Look tactical board (`~/.ai-ram/tactical.db`, `AIBD` schema):** hierarchical task/feature/business status tables and atomic Quick Look exports (`TacticalStore.swift`).
 
 ## Verification and local installs

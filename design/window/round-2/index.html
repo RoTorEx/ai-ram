@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Overview · AI Board round 2</title>
+<link rel="stylesheet" href="assets/board.css">
+</head>
+<body data-page="index">
+<main>
+<div class="intro"><h1>Five answers to “what is the context?”</h1><p>Each starts from the same plain list of made-up tasks. Click a task, copy its UUID, or drag it into the chat and press Send.</p></div>
+<ul class="g">
+<li><a href="01-brief.html"><img src="previews/01-brief.webp" alt="1. Brief sketch"><h2>1. Brief<span>Recommended</span></h2><p>Context is a written page. Part of it belongs to the task, part is shared by every ticket cut from the same Linear issue.</p></a></li>
+<li><a href="02-handover.html"><img src="previews/02-handover.webp" alt="2. Handover sketch"><h2>2. Handover</h2><p>Context is the exact text the agent will receive. You choose the parts, then drag the sheet.</p></a></li>
+<li><a href="03-neighbours.html"><img src="previews/03-neighbours.webp" alt="3. Neighbours sketch"><h2>3. Neighbours</h2><p>Context is what the task touches: the issue it came from, the tasks around it, the files it shares.</p></a></li>
+<li><a href="04-story.html"><img src="previews/04-story.webp" alt="4. Story sketch"><h2>4. Story</h2><p>Context is what has happened so far. The row opens in place, with the current state on top.</p></a></li>
+<li><a href="05-edge-shelf.html"><img src="previews/05-edge-shelf.webp" alt="5. Edge shelf sketch"><h2>5. Edge shelf</h2><p>Context is a glance. A narrow list sits at the screen edge, beside the terminal you are working in.</p></a></li>
+</ul>
+<div class="same">
+<section><h2>Proposed meaning of context</h2><p>Everything a fresh session needs to carry on without asking you:</p><ul style="margin-top:8px">
+<li><b>Where it stands.</b> One sentence, kept current by the agent.</li>
+<li><b>Why and finish line.</b> The reason, and the check that proves it is done.</li>
+<li><b>Where to work.</b> Repository, branch and files.</li>
+<li><b>What is known.</b> Decisions made and attempts that failed.</li>
+<li><b>Shared part.</b> Goal and rules of the Linear issue, written once for all its tickets.</li></ul></section>
+<section><h2>What round 1 was missing</h2><p>It showed the state of a task: free, taken, done. It did not show what the task knows, and gave no way to hand that to an agent. You could look at the board, but the work still started somewhere else, with you explaining it again.</p>
+<p style="margin-top:10px">Here the UUID is the bridge. In four sketches the drop is one line, <code>ai-board show</code> and the UUID. It is a valid command in a terminal and clear enough in a chat. Today <code>show</code> reads the old tactical board. Printing a task by its UUID is part of the proposal.</p></section>
+</div>
+</main>
+<script src="assets/board.js"></script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Handover · AI Board round 2</title>
+<link rel="stylesheet" href="assets/board.css">
+</head>
+<body data-page="02-handover">
+<main>
+<div class="intro"><h1>2. Handover</h1><p>Context is the exact text the agent will receive. You choose the parts, then drag the sheet.</p></div>
+<div class="stage">
+<section class="shot"><h2>AI Board window</h2><div id="app"></div></section>
+<div class="side">
+<section class="shot"><h2>Any agent chat <code>drop here, or into a real app</code></h2><div class="chat" id="chat"></div></section>
+<dl class="notes"><dt>You see first</dt><dd>The message itself, word for word, with its length.</dd><dt>Tucked away</dt><dd>Nothing. A part you switch off disappears from the text.</dd><dt>What you drop</dt><dd>The whole text, so it works even where ai-board is not installed.</dd><dt>Weak spot</dt><dd>It is a snapshot: later reports are not in it. In a bare shell the lines may run as commands.</dd></dl>
+</div>
+</div>
+</main>
+<script src="assets/board.js"></script>
+</body>
+</html>
