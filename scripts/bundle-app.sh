@@ -10,7 +10,7 @@ VERSION="${VERSION:-${DEFAULT_VERSION:-0.5.0}}"
 BUILD="${BUILD:-1}"
 SIGN_IDENTITY="${DEVELOPER_ID:--}"
 BUILD_DIR="${BUILD_DIR:-$ROOT_DIR/.build}"
-OUT_DIR="${OUT_DIR:-$ROOT_DIR/dist}"
+OUT_DIR="${OUT_DIR:-$ROOT_DIR/dist.noindex}"
 APP_BUNDLE="$OUT_DIR/AI RAM.app"
 
 echo "==> Building AI RAM v${VERSION} (build ${BUILD})..."

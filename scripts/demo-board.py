@@ -75,7 +75,7 @@ def seed(cli, home, tasks, projects):
 
 def main():
     arguments = options()
-    built = ROOT / "dist" / "AI RAM.app"
+    built = ROOT / "dist.noindex" / "AI RAM.app"
     if not built.exists():
         sys.exit("Build the app first: make app")
     home = arguments.home or Path(tempfile.mkdtemp(prefix="ai-ram-demo-"))

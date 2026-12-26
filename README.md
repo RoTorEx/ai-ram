@@ -35,7 +35,7 @@ make check
 make install-local
 ```
 
-This compiles both `AI RAM` (SwiftUI app) and `ai-ram` (native CLI) in release mode, assembles and signs `dist/AI RAM.app`, installs `/Applications/AI RAM.app`, and symlinks `~/.local/bin/ai-ram -> /Applications/AI RAM.app/Contents/MacOS/ai-ram`.
+This compiles both `AI RAM` (SwiftUI app) and `ai-ram` (native CLI) in release mode, assembles and signs `dist.noindex/AI RAM.app`, installs `/Applications/AI RAM.app`, and symlinks `~/.local/bin/ai-ram -> /Applications/AI RAM.app/Contents/MacOS/ai-ram`.
 
 Databases live in one unified home directory: `~/.ai-ram/` (`board.db` for the desktop app, projects/streams/tasks with RFC 9562 UUIDv7 keys, and live worker telemetry; `tactical.db` for the terminal tactical board). Override the home directory with `AI_RAM_HOME`, or target individual databases with `AI_RAM_DB`, `AI_RAM_TACTICAL_DB`, `--db PATH`, `--board-db PATH`, or `--tactical-db PATH`.
 
@@ -121,7 +121,7 @@ On macOS 13+ with Xcode command-line tools, build, verify, and install `/Applica
 make reinstall
 ```
 
-Set `INSTALL_DIR="$HOME/Applications"` to install for your user account instead. Use `make app` to build a signed standalone bundle in `dist/AI RAM.app` without installing it.
+Set `INSTALL_DIR="$HOME/Applications"` to install for your user account instead. Use `make app` to build a signed standalone bundle in `dist.noindex/AI RAM.app` without installing it.
 
 The app reads and writes directly through `AIRamCore` in-process (zero Python or subprocess writes) and syncs instantly with CLI and MCP mutations via `DistributedNotificationCenter`.
 
@@ -161,7 +161,7 @@ This opens a copy of the app under another name on a made-up board in a temporar
 
 **Waiting for work** means a CLI process has registered a bounded wait. A queued task with **Needs a nudge** can be collected the next time the agent checks its stream. **Task claimed** describes the recorded claim. A worker can explicitly recover its running task after a restart. After checking the effects of the prior attempt, an orchestrator can requeue it. A delayed report or retry for an older attempt cannot change the new one.
 
-The desktop app and bundled CLI store projects, streams, tasks, reports, and live telemetry in `~/.ai-ram/board.db` (overridable via `AI_RAM_HOME`, `AI_RAM_DB`, `--board-db`, or `--db`). The app lists the default database, the active database and saved custom paths so you can switch databases in **Settings** (`⌘,`). **Settings** also includes one-click **Link CLI** (`~/.local/bin/ai-ram -> /Applications/AI RAM.app/Contents/MacOS/ai-ram`) and **Import ~/.toolbelt DBs** for legacy tactical databases. For a test window, run `open -na "dist/AI RAM.app" --args --db /absolute/path/to/test-board.db`. Every session in the workflow needs write access to that database and its SQLite sidecars.
+The desktop app and bundled CLI store projects, streams, tasks, reports, and live telemetry in `~/.ai-ram/board.db` (overridable via `AI_RAM_HOME`, `AI_RAM_DB`, `--board-db`, or `--db`). The app lists the default database, the active database and saved custom paths so you can switch databases in **Settings** (`⌘,`). **Settings** also includes one-click **Link CLI** (`~/.local/bin/ai-ram -> /Applications/AI RAM.app/Contents/MacOS/ai-ram`) and **Import ~/.toolbelt DBs** for legacy tactical databases. For a test window, run `open -na "dist.noindex/AI RAM.app" --args --db /absolute/path/to/test-board.db`. Every session in the workflow needs write access to that database and its SQLite sidecars.
 
 The database stores normalized UUIDv7 primary and foreign keys across `projects`, `streams`, `tasks`, `members`, `reports`, `worker_thoughts`, and `agent_bindings`. Projects need only a name. Existing database records keep their UUIDs and keys. Entries that only existed in the external catalog are excluded. Open a separate database through Settings if needed.
 

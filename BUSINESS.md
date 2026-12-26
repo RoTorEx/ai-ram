@@ -35,5 +35,5 @@ AI RAM is a native macOS desktop app and bundled CLI (`AI RAM.app` + `ai-ram`) f
    - The stream commands keep their own older behaviour on the same rows.
    - Changes to `board.db` only add tables and columns, and `user_version` stays 1: older versions refuse any other number, and they run next to newer ones on the same file. An older board is updated only on an explicit request.
 8. **Self-contained local distribution:**
-   - Single macOS bundle (`scripts/bundle-app.sh` → `dist/AI RAM.app` containing both `AI RAM` and `ai-ram`, codesigned and verified).
+   - Single macOS bundle (`scripts/bundle-app.sh` → `dist.noindex/AI RAM.app` containing both `AI RAM` and `ai-ram`, codesigned and verified).
    - `make install-local` installs `/Applications/AI RAM.app` via `ditto`, verifies the signature, and symlinks `~/.local/bin/ai-ram -> /Applications/AI RAM.app/Contents/MacOS/ai-ram`.

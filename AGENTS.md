@@ -19,7 +19,7 @@ AI RAM is a single-package Swift 6 macOS application and bundled CLI (`AI RAM.ap
 ## Verification and local installs
 
 - Run `make check` to execute `swift build` and the full `AIRamCoreTests` XCTest suite against temporary databases.
-- Run `make app` to build and sign `dist/AI RAM.app` (bundling both `AI RAM` and `ai-ram`).
+- Run `make app` to build and sign `dist.noindex/AI RAM.app` (bundling both `AI RAM` and `ai-ram`).
 - Run `make install-local` to install `/Applications/AI RAM.app` and symlink `~/.local/bin/ai-ram`.
 - Run `make reinstall` to verify, build, sign, and install locally in one step.
 - Keep the former name AI Board only where it is needed: `HomeMove`, `AIRamPaths.setting`, `AIRamIPC.formerNotificationName`, `BoardPreferences.takeOverFormerName`, stored keys, old changelog entries and dated reports. "Board" on its own means the task list.

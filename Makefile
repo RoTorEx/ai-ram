@@ -19,7 +19,7 @@ app:
 install-local: app
 	mkdir -p "$(INSTALL_DIR)" "$$HOME/.local/bin"
 	rm -rf "$(INSTALL_DIR)/AI RAM.app"
-	ditto "dist/AI RAM.app" "$(INSTALL_DIR)/AI RAM.app"
+	ditto "dist.noindex/AI RAM.app" "$(INSTALL_DIR)/AI RAM.app"
 	codesign --verify --deep --strict "$(INSTALL_DIR)/AI RAM.app"
 	ln -sf "$(INSTALL_DIR)/AI RAM.app/Contents/MacOS/ai-ram" "$$HOME/.local/bin/ai-ram"
 	@echo "Installed $(INSTALL_DIR)/AI RAM.app"
@@ -28,4 +28,4 @@ install-local: app
 reinstall: check install-local
 
 clean:
-	rm -rf "$(SCRATCH_DIR)" dist
+	rm -rf "$(SCRATCH_DIR)" dist.noindex

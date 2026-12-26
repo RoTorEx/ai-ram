@@ -2,7 +2,7 @@
 .build/
 .swiftpm/
 *.xcodeproj/xcuserdata/
-dist/
+dist.noindex/
 build/
 DerivedData/
 *.dmg
